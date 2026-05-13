@@ -8,6 +8,8 @@ struct ExpandedIslandWidgetBoardView: View {
     @State private var dragStart: [UUID: ExpandedWidgetPlacement] = [:]
     @State private var dragTranslation: CGSize = .zero
     @State private var activeDragId: UUID?
+    /// Live layout while dragging (primary + neighbors after collision resolve); `nil` before first valid frame.
+    @State private var dragResolvedPlacements: [ExpandedWidgetPlacement]?
 
     private var lang: LanguageManager { model.lang }
 
@@ -22,13 +24,26 @@ struct ExpandedIslandWidgetBoardView: View {
                     .fill(Color.black.opacity(0.35))
 
                 if arrange {
-                    WidgetBoardGridOverlay(columns: ExpandedIslandWidgetGrid.columns, rows: ExpandedIslandWidgetGrid.rows)
+                    WidgetBoardGridOverlay()
                         .allowsHitTesting(false)
                 }
 
-                ForEach(model.expandedWidgetPlacements) { placement in
+                let shownPlacements = dragResolvedPlacements ?? model.expandedWidgetPlacements
+
+                ForEach(shownPlacements) { placement in
                     let rect = rect(for: placement, in: geo.size)
-                    let offset = activeDragId == placement.id ? dragTranslation : .zero
+                    let offset: CGSize = {
+                        guard arrange, activeDragId == placement.id else { return .zero }
+                        if dragResolvedPlacements != nil { return .zero }
+                        guard let start = dragStart[placement.id] else { return .zero }
+                        return snappedDragOffset(
+                            placement: placement,
+                            start: start,
+                            translation: dragTranslation,
+                            canvasWidth: w,
+                            canvasHeight: h
+                        )
+                    }()
 
                     WidgetArrangeShell(arrange: arrange, phaseSeed: phaseSeed(for: placement.id)) {
                         widgetChrome(placement.kind, size: rect.size)
@@ -39,18 +54,24 @@ struct ExpandedIslandWidgetBoardView: View {
                         DragGesture(minimumDistance: arrange ? 2 : 1_000_000)
                             .onChanged { value in
                                 guard arrange else { return }
+                                dragTranslation = value.translation
                                 if activeDragId != placement.id {
                                     activeDragId = placement.id
                                     dragStart[placement.id] = placement
                                 }
                                 guard let start = dragStart[placement.id] else { return }
-                                dragTranslation = snappedDragOffset(
-                                    placement: placement,
+                                let next = snappedPlacement(
                                     start: start,
                                     translation: value.translation,
                                     canvasWidth: w,
                                     canvasHeight: h
                                 )
+                                var base = dragResolvedPlacements ?? model.expandedWidgetPlacements
+                                guard let idx = base.firstIndex(where: { $0.id == placement.id }) else { return }
+                                base[idx] = next.clamped()
+                                ExpandedIslandWidgetLayoutResolver.resolveCollisions(&base, primaryId: placement.id)
+                                guard !ExpandedIslandWidgetLayoutResolver.hasOverlaps(base) else { return }
+                                dragResolvedPlacements = base.map { $0.clamped() }
                             }
                             .onEnded { value in
                                 guard arrange else { return }
@@ -64,7 +85,16 @@ struct ExpandedIslandWidgetBoardView: View {
                                     canvasWidth: w,
                                     canvasHeight: h
                                 )
-                                model.updateExpandedWidgetPlacement(next)
+                                var copy = dragResolvedPlacements ?? model.expandedWidgetPlacements
+                                guard let idx = copy.firstIndex(where: { $0.id == placement.id }) else {
+                                    resetDragState()
+                                    return
+                                }
+                                copy[idx] = next.clamped()
+                                ExpandedIslandWidgetLayoutResolver.resolveCollisions(&copy, primaryId: placement.id)
+                                if !ExpandedIslandWidgetLayoutResolver.hasOverlaps(copy) {
+                                    model.replaceExpandedWidgetPlacements(copy.map { $0.clamped() })
+                                }
                                 resetDragState()
                             }
                     )
@@ -74,6 +104,9 @@ struct ExpandedIslandWidgetBoardView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(minHeight: 320)
+        .onChange(of: arrange) { _, isArranging in
+            if !isArranging { resetDragState() }
+        }
     }
 
     private func phaseSeed(for id: UUID) -> Double {
@@ -123,18 +156,14 @@ struct ExpandedIslandWidgetBoardView: View {
     }
 
     private func rect(for p: ExpandedWidgetPlacement, in size: CGSize) -> CGRect {
-        CGRect(
-            x: p.x * size.width,
-            y: p.y * size.height,
-            width: p.width * size.width,
-            height: p.height * size.height
-        )
+        ExpandedIslandWidgetGrid.boardRect(for: p, boardSize: size)
     }
 
     private func resetDragState() {
         activeDragId = nil
         dragTranslation = .zero
         dragStart = [:]
+        dragResolvedPlacements = nil
     }
 
     @ViewBuilder
@@ -170,25 +199,21 @@ struct ExpandedIslandWidgetBoardView: View {
     }
 }
 
-/// Faint 7×4 grid while arranging (edit mode).
+/// Faint 7×4 inner cell outlines while arranging (aligned with 12pt gutters).
 private struct WidgetBoardGridOverlay: View {
-    var columns: Int
-    var rows: Int
-
     var body: some View {
         GeometryReader { geo in
-            let cw = geo.size.width / CGFloat(columns)
-            let ch = geo.size.height / CGFloat(rows)
+            let m = ExpandedIslandWidgetGrid.layoutMetrics(boardSize: geo.size)
+            let columns = ExpandedIslandWidgetGrid.columns
+            let rows = ExpandedIslandWidgetGrid.rows
             Path { path in
-                for i in 1..<columns {
-                    let x = CGFloat(i) * cw
-                    path.move(to: CGPoint(x: x, y: 0))
-                    path.addLine(to: CGPoint(x: x, y: geo.size.height))
-                }
-                for j in 1..<rows {
-                    let y = CGFloat(j) * ch
-                    path.move(to: CGPoint(x: 0, y: y))
-                    path.addLine(to: CGPoint(x: geo.size.width, y: y))
+                for c in 0..<columns {
+                    let left = m.gap + CGFloat(c) * (m.innerW + m.gap)
+                    for r in 0..<rows {
+                        let top = m.gap + CGFloat(r) * (m.innerH + m.gap)
+                        let cell = CGRect(x: left, y: top, width: m.innerW, height: m.innerH)
+                        path.addRoundedRect(in: cell, cornerSize: CGSize(width: 3, height: 3))
+                    }
                 }
             }
             .stroke(Color.white.opacity(0.10), lineWidth: 0.5)

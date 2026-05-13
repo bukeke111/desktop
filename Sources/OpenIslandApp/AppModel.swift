@@ -434,7 +434,16 @@ final class AppModel {
 
     func updateExpandedWidgetPlacement(_ placement: ExpandedWidgetPlacement) {
         guard let index = expandedWidgetPlacements.firstIndex(where: { $0.id == placement.id }) else { return }
-        expandedWidgetPlacements[index] = placement.clamped()
+        var copy = expandedWidgetPlacements
+        copy[index] = placement.clamped()
+        ExpandedIslandWidgetLayoutResolver.resolveCollisions(&copy, primaryId: placement.id)
+        guard !ExpandedIslandWidgetLayoutResolver.hasOverlaps(copy) else { return }
+        expandedWidgetPlacements = copy
+        persistExpandedWidgetPlacements()
+    }
+
+    func replaceExpandedWidgetPlacements(_ placements: [ExpandedWidgetPlacement]) {
+        expandedWidgetPlacements = placements
         persistExpandedWidgetPlacements()
     }
 
