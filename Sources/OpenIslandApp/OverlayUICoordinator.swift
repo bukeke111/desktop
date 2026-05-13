@@ -163,6 +163,10 @@ final class OverlayUICoordinator {
         notchStatus = status
         overlayPanelController.setInteractive(interactive)
 
+        if status == .opened {
+            refreshAutoCollapseSurfaceEntryFlagForOpenedState()
+        }
+
         if status == .opened, let appModel {
             overlayPlacementDiagnostics = overlayPanelController.show(
                 model: appModel,
@@ -249,23 +253,26 @@ final class OverlayUICoordinator {
             return false
         }
 
+        if appModel?.settingsWidgetLibraryArrangeSessionActive == true {
+            return false
+        }
+
         guard notchStatus == .opened else {
             return false
         }
 
-        if notchOpenReason == .hover && !islandSurface.isNotificationCard {
-            return true
+        if islandSurface.isNotificationCard {
+            return notchOpenReason == .notification
+                && islandSurface.autoDismissesWhenPresentedAsNotification(session: activeIslandCardSession)
         }
 
-        return notchOpenReason == .notification
-            && islandSurface.autoDismissesWhenPresentedAsNotification(session: activeIslandCardSession)
+        // Full island (session list or widget board): dismiss when the pointer leaves the panel.
+        return true
     }
 
     var autoCollapseOnMouseLeaveRequiresPriorSurfaceEntry: Bool {
         guard notchOpenReason == .notification else { return false }
-        // If the session was removed from state (e.g. by process monitoring),
-        // default to requiring prior surface entry — prevents the notification
-        // from closing immediately on pointer exit before the user sees it.
+        guard islandSurface.isNotificationCard else { return false }
         guard let session = activeIslandCardSession else { return true }
         return islandSurface.autoDismissesWhenPresentedAsNotification(session: session)
     }
@@ -293,6 +300,24 @@ final class OverlayUICoordinator {
         }
 
         notchClose()
+    }
+
+    /// After opening the overlay, allow leave-to-dismiss unless this is a
+    /// completion notification (still needs an explicit pointer-enter first).
+    private func refreshAutoCollapseSurfaceEntryFlagForOpenedState() {
+        guard notchStatus == .opened else {
+            autoCollapseSurfaceHasBeenEntered = false
+            return
+        }
+
+        let requiresPointerEntryBeforeLeaveDismiss: Bool = {
+            guard let reason = notchOpenReason, reason == .notification else { return false }
+            guard islandSurface.isNotificationCard else { return false }
+            guard let session = activeIslandCardSession else { return true }
+            return islandSurface.autoDismissesWhenPresentedAsNotification(session: session)
+        }()
+
+        autoCollapseSurfaceHasBeenEntered = !requiresPointerEntryBeforeLeaveDismiss
     }
 
     // MARK: - Notification surfaces
@@ -376,11 +401,11 @@ final class OverlayUICoordinator {
     func applyOverlayState(from snapshot: IslandDebugSnapshot, presentOverlay: Bool, autoCollapseNotificationCards: Bool) {
         notificationAutoCollapseTask?.cancel()
         notificationAutoCollapseTask = nil
-        autoCollapseSurfaceHasBeenEntered = false
 
         islandSurface = snapshot.islandSurface
         notchStatus = snapshot.notchStatus
         notchOpenReason = snapshot.notchOpenReason
+        refreshAutoCollapseSurfaceEntryFlagForOpenedState()
 
         if autoCollapseNotificationCards {
             updateNotificationAutoCollapse()

@@ -22,7 +22,9 @@ final class OpenIslandAppDelegate: NSObject, NSApplicationDelegate {
             harnessRuntimeMonitor.recordLog(model.lastActionMessage)
 
             model.ignoresPointerExitDuringHarness = harnessLaunchConfiguration.scenario != nil
-            model.disablesOverlayEventMonitoringDuringHarness = harnessLaunchConfiguration.scenario != nil
+            // Keep global mouse tracking when a harness scenario shows the overlay so hover-open works.
+            model.disablesOverlayEventMonitoringDuringHarness =
+                harnessLaunchConfiguration.scenario != nil && !harnessLaunchConfiguration.presentOverlay
             model.startIfNeeded(
                 startBridge: harnessLaunchConfiguration.shouldStartBridge,
                 shouldPerformBootAnimation: harnessLaunchConfiguration.shouldPerformBootAnimation,
@@ -41,6 +43,10 @@ final class OpenIslandAppDelegate: NSObject, NSApplicationDelegate {
             OpenIslandAppDelegate.hideAllAppWindows()
 
             harnessRuntimeMonitor.recordMilestone("bootstrapCompleted")
+
+            if harnessLaunchConfiguration.closedIslandVoiceDemo {
+                model.startClosedIslandVoiceDemoLoopIfConfigured()
+            }
 
             if let captureDelay = harnessLaunchConfiguration.captureDelay,
                harnessLaunchConfiguration.artifactDirectoryURL != nil {
@@ -123,6 +129,9 @@ private struct SettingsWindowContent: View {
                 model.openSettingsWindow = { [openWindow] in
                     openWindow(id: "settings")
                 }
+            }
+            .onDisappear {
+                model.syncSettingsSidebarWithIsland(selectedTab: nil, isClosingSettingsWindow: true)
             }
     }
 }

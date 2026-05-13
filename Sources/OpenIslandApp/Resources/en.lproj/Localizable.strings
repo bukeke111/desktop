@@ -6,6 +6,8 @@
 /* Settings - Tab Labels */
 "settings.tab.general" = "General";
 "settings.tab.display" = "Display";
+"settings.tab.expandedIsland" = "Expanded Island";
+"settings.tab.widgetLibrary" = "Component Library";
 "settings.tab.sound" = "Sound";
 "settings.tab.shortcuts" = "Shortcuts";
 "settings.tab.lab" = "Lab";
@@ -139,6 +141,33 @@
 "island.startAgent" = "Start a coding agent in your terminal";
 "island.recentSessions" = "Recent sessions are kept here until the terminal is open again";
 "island.hint.installHooks" = "No agent hooks installed — sessions won't surface events. Tap to set up.";
+
+/* Expanded island — widget board */
+"expandedIsland.mode.sessions" = "Sessions";
+"expandedIsland.mode.widgets" = "Widgets";
+"expandedIsland.mode.pickerAccessibility" = "Expanded island content";
+"expandedIsland.widget.systemGauges" = "System gauges";
+"expandedIsland.widget.notebook" = "Notebook";
+"expandedIsland.widget.binaryDots" = "Binary grid";
+"expandedIsland.widget.appShortcuts" = "Shortcuts";
+"expandedIsland.widget.clipboardHistory" = "Clipboard history";
+"expandedIsland.widget.timeProgress" = "Time & progress";
+"expandedIsland.stub.cpu" = "CPU";
+"expandedIsland.stub.gpu" = "GPU";
+"expandedIsland.stub.mem" = "MEM";
+"expandedIsland.stub.notebookTitle" = "Notebook";
+"expandedIsland.stub.notebookBody" = "Welcome to Open Island — capture notes and quick snippets here.";
+"expandedIsland.stub.notebookFooter" = "1 note";
+"expandedIsland.stub.clipboardTitle" = "Clipboard history";
+"expandedIsland.stub.clipboardEmpty" = "No history yet";
+"expandedIsland.stub.today" = "Today";
+"expandedIsland.stub.week" = "This week";
+"settings.expandedIsland.defaultBody" = "When opened";
+"settings.expandedIsland.notificationHint" = "Permission and completion notifications always open the session list.";
+"settings.expandedIsland.layout" = "Widget layout";
+"settings.expandedIsland.resetLayout" = "Reset widget positions to default";
+
+"settings.widgetLibrary.intro" = "The island opens on the widget board. Tiles show a minus badge and wobble like iOS home-screen edit mode. Drag to reposition on a 7×4 grid (one cell is the smallest tile). Switch to another settings section to return the island to idle.";
 
 /* Island Panel - Session List */
 "island.showAll" = "Show all %lld sessions";

@@ -44,3 +44,13 @@ enum IslandPixelShapeStyle: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 }
+
+// MARK: - Closed island (compact / 静息) chrome
+
+/// Voice capture / STT pipeline should update this so the closed island center
+/// capsule can expand and show ripples while listening.
+enum ClosedIslandVoiceInputPhase: Equatable, Sendable {
+    case idle
+    case listening
+    case awaitingResponse
+}

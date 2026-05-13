@@ -6,6 +6,8 @@
 /* Settings - Tab Labels */
 "settings.tab.general" = "通用";
 "settings.tab.display" = "显示";
+"settings.tab.expandedIsland" = "展开岛";
+"settings.tab.widgetLibrary" = "组件库";
 "settings.tab.sound" = "声音";
 "settings.tab.shortcuts" = "快捷键";
 "settings.tab.lab" = "实验室";
@@ -139,6 +141,33 @@
 "island.startAgent" = "在终端中启动编码代理";
 "island.recentSessions" = "最近的会话将保留在这里，直到终端重新打开";
 "island.hint.installHooks" = "尚未安装任何 Agent hook，session 不会触发事件 · 点击配置";
+
+/* Expanded island — widget board */
+"expandedIsland.mode.sessions" = "会话";
+"expandedIsland.mode.widgets" = "小组件";
+"expandedIsland.mode.pickerAccessibility" = "展开岛内容";
+"expandedIsland.widget.systemGauges" = "系统用量";
+"expandedIsland.widget.notebook" = "笔记本";
+"expandedIsland.widget.binaryDots" = "点阵";
+"expandedIsland.widget.appShortcuts" = "快捷应用";
+"expandedIsland.widget.clipboardHistory" = "剪贴板历史";
+"expandedIsland.widget.timeProgress" = "时间与进度";
+"expandedIsland.stub.cpu" = "CPU";
+"expandedIsland.stub.gpu" = "GPU";
+"expandedIsland.stub.mem" = "内存";
+"expandedIsland.stub.notebookTitle" = "笔记本";
+"expandedIsland.stub.notebookBody" = "欢迎使用 Open Island — 在这里记录笔记与片段。";
+"expandedIsland.stub.notebookFooter" = "1 条笔记";
+"expandedIsland.stub.clipboardTitle" = "剪贴板历史";
+"expandedIsland.stub.clipboardEmpty" = "历史记录为空";
+"expandedIsland.stub.today" = "今日";
+"expandedIsland.stub.week" = "本周";
+"settings.expandedIsland.defaultBody" = "手动展开时显示";
+"settings.expandedIsland.notificationHint" = "权限与完成类通知仍会打开会话列表。";
+"settings.expandedIsland.layout" = "小组件布局";
+"settings.expandedIsland.resetLayout" = "恢复默认位置";
+
+"settings.widgetLibrary.intro" = "灵动岛会展开到小组件看板：每个组件左上角为减号，抖动效果接近 iOS 主屏幕编辑模式。拖拽时按 7×4 网格吸附，最小占位为 1 格。切换到其他设置分类后，岛回到静息态（仍可悬停展开）。";
 
 /* Island Panel - Session List */
 "island.showAll" = "显示全部 %lld 个会话";

@@ -26,6 +26,8 @@ final class AppModel {
     private static let showCodexUsageDefaultsKey = "app.showCodexUsage"
     private static let completionReplyEnabledDefaultsKey = "feature.completionReply.enabled"
     private static let suppressFrontmostNotificationsDefaultsKey = "app.suppressFrontmostNotifications"
+    private static let expandedIslandContentModeDefaultsKey = "appearance.island.expandedContentMode"
+    private static let expandedWidgetPlacementsDefaultsKey = "appearance.island.expandedWidgetPlacements.v1"
 
     static let defaultStatusColors: [SessionPhase: String] = [
         .running: "#6E9FFF",
@@ -196,6 +198,10 @@ final class AppModel {
         }
     }
     var isBridgeReady = false
+
+    /// Closed-island center voice capsule. Wire from your speech / dictation layer.
+    var closedIslandVoiceInputPhase: ClosedIslandVoiceInputPhase = .idle
+
     var lastActionMessage = "Waiting for agent hook events..." {
         didSet {
             guard lastActionMessage != oldValue else {
@@ -335,6 +341,73 @@ final class AppModel {
             UserDefaults.standard.set(islandPixelShapeStyle.rawValue, forKey: Self.islandPixelShapeStyleDefaultsKey)
         }
     }
+
+    /// Body of the opened island when not forced into notification/session mode.
+    var expandedIslandContentMode: ExpandedIslandContentMode = .sessions {
+        didSet {
+            guard expandedIslandContentMode != oldValue else { return }
+            UserDefaults.standard.set(expandedIslandContentMode.rawValue, forKey: Self.expandedIslandContentModeDefaultsKey)
+            refreshOverlayPlacementIfVisible()
+        }
+    }
+
+    /// Normalized widget frames for the expanded “widget board”.
+    var expandedWidgetPlacements: [ExpandedWidgetPlacement] = ExpandedWidgetPlacement.defaultBoard()
+
+    /// Notification-driven surfaces always show the session list body.
+    var forcesExpandedSessionsBody: Bool {
+        islandSurface.isNotificationCard || notchOpenReason == .notification
+    }
+
+    var effectiveExpandedIslandContentMode: ExpandedIslandContentMode {
+        forcesExpandedSessionsBody ? .sessions : expandedIslandContentMode
+    }
+
+    /// Segmented control in the opened island (hidden for notification surfaces).
+    var showsExpandedIslandBodyModeToggle: Bool {
+        !forcesExpandedSessionsBody && !settingsWidgetLibraryArrangeSessionActive
+    }
+
+    /// True while Settings →「组件库」is selected: island opens on the widget board with jiggle / grid-drag affordances.
+    var settingsWidgetLibraryArrangeSessionActive = false
+
+    /// Widget board is in “arrange” mode (minus badges, jiggle, draggable tiles snapped to grid).
+    var expandedIslandWidgetArrangeMode: Bool {
+        settingsWidgetLibraryArrangeSessionActive && notchStatus == .opened
+    }
+
+    /// Called when the settings sidebar selection changes, or when the settings window is dismissed.
+    func syncSettingsSidebarWithIsland(selectedTab: SettingsTab?, isClosingSettingsWindow: Bool = false) {
+        let wasLibrary = settingsWidgetLibraryArrangeSessionActive
+
+        if isClosingSettingsWindow {
+            settingsWidgetLibraryArrangeSessionActive = false
+            if notchStatus != .closed, !islandSurface.isNotificationCard {
+                notchClose()
+            }
+            return
+        }
+
+        guard let selectedTab else {
+            settingsWidgetLibraryArrangeSessionActive = false
+            return
+        }
+
+        switch selectedTab {
+        case .widgetLibrary:
+            settingsWidgetLibraryArrangeSessionActive = true
+            expandedIslandContentMode = .widgets
+            if notchStatus == .closed {
+                notchOpen(reason: .click, surface: .sessionList())
+            }
+        default:
+            settingsWidgetLibraryArrangeSessionActive = false
+            if wasLibrary, notchStatus != .closed, !islandSurface.isNotificationCard {
+                notchClose()
+            }
+        }
+    }
+
     var statusColorHexes: [SessionPhase: String] = AppModel.defaultStatusColors {
         didSet {
             guard statusColorHexes != oldValue else { return }
@@ -357,6 +430,24 @@ final class AppModel {
     func setStatusColor(_ color: Color, for phase: SessionPhase) {
         guard let hex = color.opaqueHexString else { return }
         statusColorHexes[phase] = hex
+    }
+
+    func updateExpandedWidgetPlacement(_ placement: ExpandedWidgetPlacement) {
+        guard let index = expandedWidgetPlacements.firstIndex(where: { $0.id == placement.id }) else { return }
+        expandedWidgetPlacements[index] = placement.clamped()
+        persistExpandedWidgetPlacements()
+    }
+
+    func resetExpandedWidgetLayoutToDefault() {
+        expandedWidgetPlacements = ExpandedWidgetPlacement.defaultBoard()
+        persistExpandedWidgetPlacements()
+    }
+
+    private func persistExpandedWidgetPlacements() {
+        guard hasFinishedInit else { return }
+        if let data = try? JSONEncoder().encode(expandedWidgetPlacements) {
+            UserDefaults.standard.set(data, forKey: Self.expandedWidgetPlacementsDefaultsKey)
+        }
     }
 
     var showsIdleEdgeWhenCollapsed: Bool {
@@ -476,6 +567,9 @@ final class AppModel {
     private var bridgeReconnectTask: Task<Void, Never>?
 
     @ObservationIgnored
+    private var closedIslandVoiceDemoTask: Task<Void, Never>?
+
+    @ObservationIgnored
     private var hasStarted = false
 
     @ObservationIgnored
@@ -554,6 +648,18 @@ final class AppModel {
         watchNotificationEnabled = UserDefaults.standard.bool(forKey: Self.watchNotificationEnabledKey)
         if watchNotificationEnabled {
             startWatchRelay()
+        }
+
+        expandedIslandContentMode = ExpandedIslandContentMode(
+            rawValue: UserDefaults.standard.string(forKey: Self.expandedIslandContentModeDefaultsKey) ?? ""
+        ) ?? .sessions
+        if let data = UserDefaults.standard.data(forKey: Self.expandedWidgetPlacementsDefaultsKey),
+           let decoded = try? JSONDecoder().decode([ExpandedWidgetPlacement].self, from: data),
+           !decoded.isEmpty
+        {
+            expandedWidgetPlacements = decoded.map { $0.clamped() }
+        } else {
+            expandedWidgetPlacements = ExpandedWidgetPlacement.defaultBoard()
         }
 
         overlay.appModel = self
@@ -969,7 +1075,29 @@ final class AppModel {
         overlay.applyOverlayState(from: snapshot, presentOverlay: presentOverlay, autoCollapseNotificationCards: autoCollapseNotificationCards)
     }
 
+    /// Cycles `closedIslandVoiceInputPhase` for UI demos when `OPEN_ISLAND_CLOSED_ISLAND_VOICE_DEMO=1`.
+    func startClosedIslandVoiceDemoLoopIfConfigured() {
+        guard closedIslandVoiceDemoTask == nil else { return }
+        closedIslandVoiceDemoTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            try? await Task.sleep(for: .milliseconds(700))
+            while !Task.isCancelled {
+                self.closedIslandVoiceInputPhase = .listening
+                try? await Task.sleep(for: .seconds(2.35))
+                guard !Task.isCancelled else { return }
+                self.closedIslandVoiceInputPhase = .awaitingResponse
+                try? await Task.sleep(for: .seconds(2.35))
+                guard !Task.isCancelled else { return }
+                self.closedIslandVoiceInputPhase = .idle
+                try? await Task.sleep(for: .seconds(2.0))
+            }
+        }
+    }
+
     func showSettings() {
+        if notchStatus != .closed {
+            notchClose()
+        }
         if let opener = openSettingsWindow {
             opener()
         } else {

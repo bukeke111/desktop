@@ -6,6 +6,8 @@
 /* Settings - Tab Labels */
 "settings.tab.general" = "一般";
 "settings.tab.display" = "顯示";
+"settings.tab.expandedIsland" = "展開島";
+"settings.tab.widgetLibrary" = "組件庫";
 "settings.tab.sound" = "聲音";
 "settings.tab.shortcuts" = "快捷鍵";
 "settings.tab.lab" = "實驗室";
@@ -139,6 +141,33 @@
 "island.startAgent" = "在終端機中啟動編碼代理";
 "island.recentSessions" = "最近的工作階段將保留在這裡，直到終端機重新開啟";
 "island.hint.installHooks" = "尚未安裝任何 Agent hook，工作階段不會觸發事件 · 點擊設定";
+
+/* Expanded island — widget board */
+"expandedIsland.mode.sessions" = "工作階段";
+"expandedIsland.mode.widgets" = "小工具";
+"expandedIsland.mode.pickerAccessibility" = "展開島內容";
+"expandedIsland.widget.systemGauges" = "系統用量";
+"expandedIsland.widget.notebook" = "筆記本";
+"expandedIsland.widget.binaryDots" = "點陣";
+"expandedIsland.widget.appShortcuts" = "快捷應用";
+"expandedIsland.widget.clipboardHistory" = "剪貼簿紀錄";
+"expandedIsland.widget.timeProgress" = "時間與進度";
+"expandedIsland.stub.cpu" = "CPU";
+"expandedIsland.stub.gpu" = "GPU";
+"expandedIsland.stub.mem" = "記憶體";
+"expandedIsland.stub.notebookTitle" = "筆記本";
+"expandedIsland.stub.notebookBody" = "歡迎使用 Open Island — 在這裡記錄筆記與片段。";
+"expandedIsland.stub.notebookFooter" = "1 則筆記";
+"expandedIsland.stub.clipboardTitle" = "剪貼簿紀錄";
+"expandedIsland.stub.clipboardEmpty" = "尚無紀錄";
+"expandedIsland.stub.today" = "今日";
+"expandedIsland.stub.week" = "本週";
+"settings.expandedIsland.defaultBody" = "手動展開時顯示";
+"settings.expandedIsland.notificationHint" = "權限與完成類通知仍會開啟工作階段清單。";
+"settings.expandedIsland.layout" = "小工具版面";
+"settings.expandedIsland.resetLayout" = "還原預設位置";
+
+"settings.widgetLibrary.intro" = "靈動島會展開到小工具看板：每個元件左上角為減號，抖動效果接近 iOS 主畫面編輯模式。拖移時依 7×4 網格吸附，最小佔位為 1 格。切換到其他設定分類後，島回到靜息狀態（仍可懸停展開）。";
 
 /* Island Panel - Session List */
 "island.showAll" = "顯示全部 %lld 個工作階段";

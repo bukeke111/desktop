@@ -42,6 +42,8 @@ final class OverlayPanelController {
     private var hoverCancelGrace: DispatchWorkItem?
     weak var model: AppModel?
     private(set) var notchRect: NSRect = .zero
+    /// Last display preference passed to `positionPanel` — used so hover hit-testing matches the screen the panel is on.
+    private var overlayPreferredDisplayID: String?
 
     var isVisible: Bool {
         panel?.isVisible == true
@@ -159,6 +161,7 @@ final class OverlayPanelController {
         preferredScreenID: String?,
         animated: Bool
     ) -> OverlayPlacementDiagnostics? {
+        overlayPreferredDisplayID = preferredScreenID
         guard let screen = resolveTargetScreen(preferredScreenID: preferredScreenID) else {
             return nil
         }
@@ -469,7 +472,7 @@ final class OverlayPanelController {
     }
 
     private func closedSurfaceRect(for model: AppModel) -> NSRect? {
-        guard let screen = resolveTargetScreen() else {
+        guard let screen = resolveTargetScreen(preferredScreenID: overlayPreferredDisplayID) else {
             return nil
         }
 
@@ -819,9 +822,10 @@ final class NotchEventMonitors {
     private var localMoveMonitor: Any?
     private var globalClickMonitor: Any?
     private var localClickMonitor: Any?
+    private var mouseLocationPollTimer: Timer?
     private var lastMoveTime: TimeInterval = 0
 
-    var isActive: Bool { globalMoveMonitor != nil }
+    var isActive: Bool { globalMoveMonitor != nil || localMoveMonitor != nil || mouseLocationPollTimer != nil }
 
     func start(
         mouseMoveHandler: @MainActor @escaping @Sendable (NSPoint) -> Void,
@@ -837,6 +841,20 @@ final class NotchEventMonitors {
             sharedLastMove = now
             let location = NSEvent.mouseLocation
             Task { @MainActor in mouseMoveHandler(location) }
+        }
+
+        // Without Accessibility approval, `addGlobalMonitorForEvents` returns nil and the pointer
+        // never reaches this app while the overlay ignores mouse events — hover-open would never run.
+        if globalMoveMonitor == nil {
+            let interval: TimeInterval = 0.06
+            let timer = Timer(timeInterval: interval, repeats: true) { _ in
+                let now = ProcessInfo.processInfo.systemUptime
+                guard now - sharedLastMove >= throttleInterval else { return }
+                sharedLastMove = now
+                Task { @MainActor in mouseMoveHandler(NSEvent.mouseLocation) }
+            }
+            mouseLocationPollTimer = timer
+            RunLoop.main.add(timer, forMode: .common)
         }
 
         localMoveMonitor = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { event in
@@ -869,6 +887,8 @@ final class NotchEventMonitors {
         localMoveMonitor = nil
         globalClickMonitor = nil
         localClickMonitor = nil
+        mouseLocationPollTimer?.invalidate()
+        mouseLocationPollTimer = nil
     }
 }
 

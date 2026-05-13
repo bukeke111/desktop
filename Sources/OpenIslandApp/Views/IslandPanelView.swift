@@ -38,7 +38,9 @@ private struct AutoHeightScrollView<Content: View>: View {
                     }
                 )
                 .onPreferenceChange(ContentHeightKey.self) { height in
-                    if height > 0 { contentHeight = height }
+                    Task { @MainActor in
+                        if height > 0 { contentHeight = height }
+                    }
                 }
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -82,6 +84,7 @@ private let popAnimation = Animation.spring(response: 0.3, dampingFraction: 0.5)
 private struct ClosedPresenceKey: Equatable {
     var present: Bool
     var width: CGFloat
+    var voicePhase: ClosedIslandVoiceInputPhase
 }
 
 private struct ConditionalDrawingGroup: ViewModifier {
@@ -172,16 +175,52 @@ struct IslandPanelView: View {
 
     private var countBadgeWidth: CGFloat {
         let digits = max(1, "\(model.liveSessionCount)".count)
-        return CGFloat(26 + max(0, digits - 1) * 8)
+        return CGFloat(32 + max(0, digits - 1) * 10)
+    }
+
+    /// Closed row: pixel mood + padding + optional attention chevron.
+    private static let closedMoodGlyphWidth: CGFloat = 30
+    private static let closedLeftLaneExtraPadding: CGFloat = 14
+    private static let closedRightLaneExtraPadding: CGFloat = 12
+
+    private var closedIslandMood: ClosedIslandMood {
+        if closedSpotlightSession?.phase.requiresAttention == true {
+            return .needsAttention
+        }
+        if model.surfacedSessions.contains(where: { $0.phase == .running }) {
+            return .working
+        }
+        return .calm
+    }
+
+    /// Extra width for the center column when the voice capsule expands.
+    private var closedVoiceCenterExtraWidth: CGFloat {
+        switch model.closedIslandVoiceInputPhase {
+        case .idle: return 0
+        case .awaitingResponse: return 14
+        case .listening: return 28
+        }
+    }
+
+    private var closedLeftLaneWidth: CGFloat {
+        Self.closedMoodGlyphWidth + Self.closedLeftLaneExtraPadding + 4
+            + (closedSpotlightSession?.phase.requiresAttention == true ? 18 : 0)
+    }
+
+    private var closedRightLaneWidth: CGFloat {
+        max(sideWidth, countBadgeWidth) + Self.closedRightLaneExtraPadding
+            + (closedSpotlightSession?.phase.requiresAttention == true ? 18 : 0)
+    }
+
+    private var closedCenterColumnWidth: CGFloat {
+        closedNotchWidth - NotchShape.closedTopRadius + (isPopping ? 18 : 0) + closedVoiceCenterExtraWidth
     }
 
     private var expansionWidth: CGFloat {
         guard !showsIdleEdgeWhenCollapsed else { return 0 }
         guard hasClosedPresence else { return 0 }
         let hasPending = closedSpotlightSession?.phase.requiresAttention == true
-        let leftWidth = sideWidth + 8 + (hasPending ? 18 : 0)
-        let rightWidth = max(sideWidth, countBadgeWidth) + (hasPending ? 18 : 0)
-        return leftWidth + rightWidth + 16 + (hasPending ? 6 : 0)
+        return closedLeftLaneWidth + closedRightLaneWidth + 16 + (hasPending ? 6 : 0) + closedVoiceCenterExtraWidth
     }
 
     /// Composite key combining `hasClosedPresence` and `expansionWidth` so a
@@ -189,7 +228,11 @@ struct IslandPanelView: View {
     /// they had two separate `.animation(.smooth, value:)` modifiers that
     /// could conflict when they changed in the same runloop pass.
     private var closedPresenceAnimationKey: ClosedPresenceKey {
-        ClosedPresenceKey(present: hasClosedPresence, width: expansionWidth)
+        ClosedPresenceKey(
+            present: hasClosedPresence,
+            width: expansionWidth,
+            voicePhase: model.closedIslandVoiceInputPhase
+        )
     }
 
     private var sideWidth: CGFloat {
@@ -362,8 +405,8 @@ struct IslandPanelView: View {
         } else {
             HStack(spacing: 0) {
                 if hasClosedPresence {
-                    HStack(spacing: 4) {
-                        if model.isCustomAppearance {
+                    HStack(spacing: 6) {
+                        if model.isCustomAppearance, model.customAvatarImage != nil {
                             IslandPixelGlyph(
                                 tint: scoutTint,
                                 style: model.islandPixelShapeStyle,
@@ -371,9 +414,21 @@ struct IslandPanelView: View {
                                 customAvatarImage: model.customAvatarImage
                             )
                             .matchedGeometryEffect(id: "island-icon", in: notchNamespace, isSource: true)
+                        } else if model.isCustomAppearance {
+                            IslandPixelGlyph(
+                                tint: scoutTint,
+                                style: model.islandPixelShapeStyle,
+                                isAnimating: hasClosedActivity,
+                                customAvatarImage: nil
+                            )
+                            .matchedGeometryEffect(id: "island-icon", in: notchNamespace, isSource: true)
                         } else {
-                            OpenIslandIcon(size: 14, isAnimating: hasClosedActivity, tint: scoutTint)
-                                .matchedGeometryEffect(id: "island-icon", in: notchNamespace, isSource: true)
+                            ClosedIslandMoodPixelView(
+                                mood: closedIslandMood,
+                                isAnimating: hasClosedActivity || hasClosedPresence,
+                                tint: scoutTint
+                            )
+                            .matchedGeometryEffect(id: "island-icon", in: notchNamespace, isSource: true)
                         }
 
                         if closedSpotlightSession?.phase.requiresAttention == true {
@@ -383,7 +438,7 @@ struct IslandPanelView: View {
                             )
                         }
                     }
-                    .frame(width: sideWidth + 8 + (closedSpotlightSession?.phase.requiresAttention == true ? 18 : 0))
+                    .frame(width: closedLeftLaneWidth)
                 }
 
                 if !hasClosedPresence {
@@ -393,24 +448,33 @@ struct IslandPanelView: View {
                 } else {
                     Rectangle()
                         .fill(Color.black)
-                        .frame(width: closedNotchWidth - NotchShape.closedTopRadius + (isPopping ? 18 : 0))
-                        .overlay(
-                            CentralActivityLabel(
-                                toolName: closedSpotlightSession?.currentToolName,
-                                preview: closedSpotlightSession?.currentCommandPreviewText,
-                                isVisible: isExternalDisplayPlacement && hasClosedPresence
-                            )
-                        )
+                        .frame(width: closedCenterColumnWidth, height: closedNotchHeight)
+                        .overlay {
+                            ZStack {
+                                CentralActivityLabel(
+                                    toolName: closedSpotlightSession?.currentToolName,
+                                    preview: closedSpotlightSession?.currentCommandPreviewText,
+                                    isVisible: isExternalDisplayPlacement && hasClosedPresence
+                                )
+                                ClosedIslandVoiceInputCapsuleView(
+                                    phase: model.closedIslandVoiceInputPhase,
+                                    height: closedNotchHeight
+                                )
+                            }
+                        }
                 }
 
                 if hasClosedPresence {
-                    let attentionBalanceWidth: CGFloat = closedSpotlightSession?.phase.requiresAttention == true ? 18 : 0
-                    ClosedCountBadge(
-                        liveCount: model.liveSessionCount,
-                        tint: closedSpotlightSession?.phase.requiresAttention == true ? .orange : scoutTint
-                    )
+                    HStack {
+                        Spacer(minLength: 0)
+                        ClosedCountBadge(
+                            liveCount: model.liveSessionCount,
+                            tint: closedSpotlightSession?.phase.requiresAttention == true ? .orange : scoutTint
+                        )
+                        Spacer(minLength: 0)
+                    }
                     .matchedGeometryEffect(id: "right-indicator", in: notchNamespace, isSource: true)
-                    .frame(width: max(sideWidth, countBadgeWidth) + attentionBalanceWidth)
+                    .frame(width: closedRightLaneWidth)
                 }
             }
             .frame(height: closedNotchHeight)
@@ -426,14 +490,14 @@ struct IslandPanelView: View {
                 let metrics = openedHeaderMetrics(for: geometry.size.width)
 
                 HStack(spacing: 0) {
-                    usageLaneView(providerGroups.left, alignment: .leading)
+                    usageLaneView(providerGroups.left, horizontalAlignment: .leading)
                         .frame(width: metrics.leftUsageWidth, alignment: .leading)
 
                     Color.clear
                         .frame(width: metrics.centerGapWidth)
 
                     HStack(spacing: Self.headerControlSpacing) {
-                        usageLaneView(providerGroups.right, alignment: .trailing)
+                        usageLaneView(providerGroups.right, horizontalAlignment: .trailing)
                         openedHeaderButtons
                     }
                     .frame(width: metrics.rightLaneWidth, alignment: .trailing)
@@ -500,17 +564,45 @@ struct IslandPanelView: View {
                 installHooksHint
             }
 
-            if model.shouldShowSessionBootstrapPlaceholder {
+            if model.shouldShowSessionBootstrapPlaceholder && !model.settingsWidgetLibraryArrangeSessionActive {
                 sessionBootstrapPlaceholder
-            } else if model.islandListSessions.isEmpty {
-                emptyState
             } else {
-                sessionList
+                if model.showsExpandedIslandBodyModeToggle {
+                    expandedIslandModePicker
+                }
+
+                Group {
+                    switch model.effectiveExpandedIslandContentMode {
+                    case .widgets:
+                        ExpandedIslandWidgetBoardView(model: model)
+                    case .sessions:
+                        if model.islandListSessions.isEmpty {
+                            emptyState
+                        } else {
+                            sessionList
+                        }
+                    }
+                }
             }
         }
         .padding(.horizontal, 18)
         .padding(.top, 8)
         .padding(.bottom, 0)
+    }
+
+    private var expandedIslandModePicker: some View {
+        Picker(
+            model.lang.t("expandedIsland.mode.pickerAccessibility"),
+            selection: Binding(
+                get: { model.expandedIslandContentMode },
+                set: { model.expandedIslandContentMode = $0 }
+            )
+        ) {
+            Text(model.lang.t("expandedIsland.mode.sessions")).tag(ExpandedIslandContentMode.sessions)
+            Text(model.lang.t("expandedIsland.mode.widgets")).tag(ExpandedIslandContentMode.widgets)
+        }
+        .pickerStyle(.segmented)
+        .padding(.bottom, 4)
     }
 
     /// Persistent hint at the top of the expanded island while no agent
@@ -610,8 +702,10 @@ struct IslandPanelView: View {
                         }
                     )
                     .onPreferenceChange(NotificationContentHeightKey.self) { height in
-                        if height > 0 {
-                            model.measuredNotificationContentHeight = height
+                        Task { @MainActor in
+                            if height > 0 {
+                                model.measuredNotificationContentHeight = height
+                            }
                         }
                     }
             } else {
@@ -704,10 +798,10 @@ struct IslandPanelView: View {
 
         if providers.isEmpty == false {
             ViewThatFits(in: .horizontal) {
-                usageSummaryView(providers, layout: .full)
-                usageSummaryView(providers, layout: .compact)
-                usageSummaryView(providers, layout: .condensed)
-                usageSummaryView(providers, layout: .minimal)
+                usageSummaryView(providers, layout: .full, horizontalAlignment: .leading)
+                usageSummaryView(providers, layout: .compact, horizontalAlignment: .leading)
+                usageSummaryView(providers, layout: .condensed, horizontalAlignment: .leading)
+                usageSummaryView(providers, layout: .minimal, horizontalAlignment: .leading)
             }
         } else {
             HStack(spacing: 8) {
@@ -811,19 +905,19 @@ struct IslandPanelView: View {
     @ViewBuilder
     private func usageLaneView(
         _ providers: [UsageProviderPresentation],
-        alignment: Alignment
+        horizontalAlignment: HorizontalAlignment
     ) -> some View {
         if providers.isEmpty {
             Color.clear
                 .frame(maxWidth: .infinity)
         } else {
             ViewThatFits(in: .horizontal) {
-                usageSummaryView(providers, layout: .full)
-                usageSummaryView(providers, layout: .compact)
-                usageSummaryView(providers, layout: .condensed)
-                usageSummaryView(providers, layout: .minimal)
+                usageSummaryView(providers, layout: .full, horizontalAlignment: horizontalAlignment)
+                usageSummaryView(providers, layout: .compact, horizontalAlignment: horizontalAlignment)
+                usageSummaryView(providers, layout: .condensed, horizontalAlignment: horizontalAlignment)
+                usageSummaryView(providers, layout: .minimal, horizontalAlignment: horizontalAlignment)
             }
-            .frame(maxWidth: .infinity, alignment: alignment)
+            .frame(maxWidth: .infinity, alignment: Alignment(horizontal: horizontalAlignment, vertical: .center))
         }
     }
 
@@ -867,9 +961,10 @@ struct IslandPanelView: View {
 
     private func usageSummaryView(
         _ providers: [UsageProviderPresentation],
-        layout: UsageSummaryLayout
+        layout: UsageSummaryLayout,
+        horizontalAlignment: HorizontalAlignment = .leading
     ) -> some View {
-        HStack(spacing: layout.providerSpacing) {
+        let inner = HStack(spacing: layout.providerSpacing) {
             ForEach(Array(providers.enumerated()), id: \.element.id) { index, provider in
                 if index > 0 {
                     usageSeparator(layout.providerSeparator, opacity: layout.providerSeparatorOpacity)
@@ -879,7 +974,21 @@ struct IslandPanelView: View {
             }
         }
         .lineLimit(1)
-        .fixedSize(horizontal: true, vertical: false)
+
+        return Group {
+            if horizontalAlignment == .trailing {
+                HStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    inner
+                }
+            } else {
+                HStack(spacing: 0) {
+                    inner
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .frame(minWidth: 0, maxWidth: .infinity)
     }
 
     private func usageProviderView(
@@ -890,6 +999,9 @@ struct IslandPanelView: View {
             Text(layout.usesShortProviderTitle ? provider.shortTitle : provider.title)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.9))
+                .lineLimit(1)
+                .minimumScaleFactor(0.78)
+                .layoutPriority(-1)
 
             ForEach(Array(provider.windows.enumerated()), id: \.element.id) { index, window in
                 if index > 0 {
@@ -919,11 +1031,14 @@ struct IslandPanelView: View {
                 Text(window.label)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.55))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
 
             Text("\(window.roundedUsedPercentage)%")
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(usageColor(for: window.usedPercentage))
+                .layoutPriority(1)
 
             if layout.showsResetTime,
                let resetsAt = window.resetsAt,
@@ -931,6 +1046,8 @@ struct IslandPanelView: View {
                 Text(remaining)
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.white.opacity(0.35))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
         }
     }
@@ -2036,11 +2153,16 @@ private struct ClosedCountBadge: View {
 
     var body: some View {
         Text("\(liveCount)")
-            .font(.system(size: 12, weight: .semibold))
+            .font(.system(size: 13, weight: .bold, design: .rounded))
+            .monospacedDigit()
             .foregroundStyle(tint)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 2)
-            .background(Color(red: 0.14, green: 0.14, blue: 0.15), in: Capsule())
+            .padding(.horizontal, 10)
+            .padding(.vertical, 3)
+            .background(MacOSVibeBarDesignSystem.surfaceCard, in: Capsule())
+            .overlay(
+                Capsule()
+                    .strokeBorder(MacOSVibeBarDesignSystem.strokeColor, lineWidth: 1)
+            )
     }
 }
 

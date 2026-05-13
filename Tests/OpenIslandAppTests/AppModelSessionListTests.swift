@@ -479,19 +479,18 @@ struct AppModelSessionListTests {
     }
 
     @Test
-    func clickedSessionListDoesNotAutoCollapseOnPointerExit() {
+    func clickedSessionListAutoCollapsesOnPointerExit() {
         let model = AppModel()
         model.notchStatus = .opened
         model.notchOpenReason = .click
         model.islandSurface = .sessionList()
 
-        #expect(!model.shouldAutoCollapseOnMouseLeave)
+        #expect(model.shouldAutoCollapseOnMouseLeave)
 
-        model.notePointerInsideIslandSurface()
         model.handlePointerExitedIslandSurface()
 
-        #expect(model.notchStatus == .opened)
-        #expect(model.notchOpenReason == .click)
+        #expect(model.notchStatus == .closed)
+        #expect(model.notchOpenReason == nil)
         #expect(model.islandSurface == .sessionList())
     }
 

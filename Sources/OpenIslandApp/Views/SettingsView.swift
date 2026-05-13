@@ -8,9 +8,11 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     case general
     case setup
     case display
+    case expandedIsland
     case sound
     case appearance
     case watch
+    case widgetLibrary
     case shortcuts
     case lab
     case about
@@ -23,8 +25,10 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .setup:      lang.t("settings.tab.setup")
         case .appearance: lang.t("settings.tab.appearance")
         case .display:    lang.t("settings.tab.display")
+        case .expandedIsland: lang.t("settings.tab.expandedIsland")
         case .sound:      lang.t("settings.tab.sound")
         case .watch:      "Watch"
+        case .widgetLibrary: lang.t("settings.tab.widgetLibrary")
         case .shortcuts:  lang.t("settings.tab.shortcuts")
         case .lab:        lang.t("settings.tab.lab")
         case .about:      lang.t("settings.tab.about")
@@ -37,8 +41,10 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .setup:      "arrow.down.circle.fill"
         case .appearance: "paintbrush.fill"
         case .display:    "textformat.size"
+        case .expandedIsland: "square.grid.2x2"
         case .sound:      "speaker.wave.2.fill"
         case .watch:      "applewatch"
+        case .widgetLibrary: "square.stack.3d.up.fill"
         case .shortcuts:  "keyboard.fill"
         case .lab:        "flask.fill"
         case .about:      "info.circle.fill"
@@ -51,8 +57,10 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .setup:      .orange
         case .appearance: .purple
         case .display:    .blue
+        case .expandedIsland: .teal
         case .sound:      .green
         case .watch:      .cyan
+        case .widgetLibrary: .orange
         case .shortcuts:  .gray
         case .lab:        .pink
         case .about:      .blue
@@ -61,9 +69,9 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
     var section: SettingsSection {
         switch self {
-        case .general, .setup, .display, .sound, .appearance, .watch: .system
-        case .shortcuts, .lab:                                        .advanced
-        case .about:                                                  .app
+        case .general, .setup, .display, .sound, .appearance, .watch, .expandedIsland: .system
+        case .widgetLibrary, .shortcuts, .lab:                      .advanced
+        case .about:                                                .app
         }
     }
 }
@@ -103,6 +111,12 @@ struct SettingsView: View {
         }
         .frame(minWidth: 680, idealWidth: 780, minHeight: 480, idealHeight: 560)
         .preferredColorScheme(.dark)
+        .onAppear {
+            model.syncSettingsSidebarWithIsland(selectedTab: selectedTab)
+        }
+        .onChange(of: selectedTab) { _, newTab in
+            model.syncSettingsSidebarWithIsland(selectedTab: newTab)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .openIslandSelectSetupTab)) { _ in
             selectedTab = .setup
         }
@@ -144,10 +158,14 @@ struct SettingsView: View {
                 AppearanceSettingsPane(model: model)
             case .display:
                 DisplaySettingsPane(model: model)
+            case .expandedIsland:
+                ExpandedIslandSettingsPane(model: model)
             case .sound:
                 SoundSettingsPane(model: model)
             case .watch:
                 WatchSettingsPane(model: model)
+            case .widgetLibrary:
+                WidgetLibrarySettingsPane(model: model)
             case .shortcuts:
                 PlaceholderSettingsPane(model: model, titleKey: "settings.tab.shortcuts", subtitleKey: "settings.shortcuts.comingSoon")
             case .lab:
@@ -261,6 +279,66 @@ struct DisplaySettingsPane: View {
         }
         .formStyle(.grouped)
         .navigationTitle(lang.t("settings.tab.display"))
+    }
+}
+
+// MARK: - Expanded island (widget board)
+
+struct ExpandedIslandSettingsPane: View {
+    var model: AppModel
+
+    private var lang: LanguageManager { model.lang }
+
+    var body: some View {
+        Form {
+            Section {
+                Picker(lang.t("settings.expandedIsland.defaultBody"), selection: Binding(
+                    get: { model.expandedIslandContentMode },
+                    set: { model.expandedIslandContentMode = $0 }
+                )) {
+                    Text(lang.t("expandedIsland.mode.sessions")).tag(ExpandedIslandContentMode.sessions)
+                    Text(lang.t("expandedIsland.mode.widgets")).tag(ExpandedIslandContentMode.widgets)
+                }
+                .pickerStyle(.inline)
+            } footer: {
+                Text(lang.t("settings.expandedIsland.notificationHint"))
+            }
+
+            Section(lang.t("settings.expandedIsland.layout")) {
+                Button(lang.t("settings.expandedIsland.resetLayout")) {
+                    model.resetExpandedWidgetLayoutToDefault()
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle(lang.t("settings.tab.expandedIsland"))
+    }
+}
+
+// MARK: - Widget library (arrange on island)
+
+struct WidgetLibrarySettingsPane: View {
+    var model: AppModel
+
+    private var lang: LanguageManager { model.lang }
+
+    var body: some View {
+        Form {
+            Section {
+                Text(lang.t("settings.widgetLibrary.intro"))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Section(lang.t("settings.expandedIsland.layout")) {
+                Button(lang.t("settings.expandedIsland.resetLayout")) {
+                    model.resetExpandedWidgetLayoutToDefault()
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle(lang.t("settings.tab.widgetLibrary"))
     }
 }
 

@@ -11,6 +11,7 @@ struct HarnessLaunchConfigurationTests {
         #expect(!configuration.presentOverlay)
         #expect(configuration.shouldStartBridge)
         #expect(configuration.shouldPerformBootAnimation)
+        #expect(!configuration.closedIslandVoiceDemo)
         #expect(configuration.captureDelay == nil)
         #expect(configuration.autoExitAfter == nil)
         #expect(configuration.artifactDirectoryURL == nil)
@@ -40,6 +41,15 @@ struct HarnessLaunchConfigurationTests {
     }
 
     @Test
+    func parsesClosedIslandVoiceDemoFlag() {
+        let on = HarnessLaunchConfiguration(environment: ["OPEN_ISLAND_CLOSED_ISLAND_VOICE_DEMO": "1"])
+        #expect(on.closedIslandVoiceDemo)
+
+        let off = HarnessLaunchConfiguration(environment: ["OPEN_ISLAND_CLOSED_ISLAND_VOICE_DEMO": "false"])
+        #expect(!off.closedIslandVoiceDemo)
+    }
+
+    @Test
     func ignoresInvalidInputs() {
         let configuration = HarnessLaunchConfiguration(
             environment: [
@@ -56,5 +66,6 @@ struct HarnessLaunchConfigurationTests {
         #expect(configuration.captureDelay == nil)
         #expect(configuration.autoExitAfter == nil)
         #expect(configuration.artifactDirectoryURL == nil)
+        #expect(!configuration.closedIslandVoiceDemo)
     }
 }

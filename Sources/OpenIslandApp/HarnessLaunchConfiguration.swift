@@ -5,6 +5,8 @@ struct HarnessLaunchConfiguration {
     let presentOverlay: Bool
     let shouldStartBridge: Bool
     let shouldPerformBootAnimation: Bool
+    /// Cycles `AppModel.closedIslandVoiceInputPhase` for UI review (idle → listening → awaiting → …).
+    let closedIslandVoiceDemo: Bool
     let captureDelay: TimeInterval?
     let autoExitAfter: TimeInterval?
     let artifactDirectoryURL: URL?
@@ -22,6 +24,10 @@ struct HarnessLaunchConfiguration {
         shouldPerformBootAnimation = Self.boolValue(
             environment["OPEN_ISLAND_HARNESS_BOOT_ANIMATION"],
             default: true
+        )
+        closedIslandVoiceDemo = Self.boolValue(
+            environment["OPEN_ISLAND_CLOSED_ISLAND_VOICE_DEMO"],
+            default: false
         )
         captureDelay = Self.timeIntervalValue(
             from: environment["OPEN_ISLAND_HARNESS_CAPTURE_DELAY_SECONDS"]
