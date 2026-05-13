@@ -32,6 +32,11 @@
 - `client/scripts`
   - macOS 构建、签名、DMG 打包相关脚本
 
+## 设计规范
+
+- `docs/design/mac-vibebar-design-system.md` 定义 macOS 刘海 Island / VibeBar 的视觉语言、设计 tokens、组件规范和首版验收标准。
+- `docs/design/mac-vibebar-client-development.md` 定义 React + Tailwind 客户端页面结构、组件清单、交互状态、数据模型、Tailwind 配置建议和 Cursor / Claude Code 开发任务 prompt。
+
 ## 当前边界
 
 - `wxcloudrun-flask-main/` 为云端后端，不在本仓库中。
