@@ -471,3 +471,7 @@ Motion
 | 触达 | 可点击控件命中区接近或达到 44pt。 |
 | 间距 | 使用 4pt 栅格，核心内边距 16pt / 24pt。 |
 | 动效 | 150-280ms 内完成主要状态变化，不出现夸张弹跳。 |
+
+## 12. 开发落地说明
+
+- React + Tailwind 高保真原型与首版客户端实现说明见 `docs/design/mac-vibebar-client-development.md`。该文档把本设计系统转译为页面结构、组件清单、交互状态、数据模型、Tailwind 配置和可直接粘贴给 Cursor / Claude Code 的开发任务 prompt。
