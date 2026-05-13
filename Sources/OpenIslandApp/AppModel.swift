@@ -335,7 +335,7 @@ final class AppModel {
             refreshOverlayPlacementIfVisible()
         }
     }
-    var islandPixelShapeStyle: IslandPixelShapeStyle = .bars {
+    var islandPixelShapeStyle: IslandPixelShapeStyle = .face {
         didSet {
             guard islandPixelShapeStyle != oldValue else { return }
             UserDefaults.standard.set(islandPixelShapeStyle.rawValue, forKey: Self.islandPixelShapeStyleDefaultsKey)
@@ -353,6 +353,9 @@ final class AppModel {
 
     /// Normalized widget frames for the expanded “widget board”.
     var expandedWidgetPlacements: [ExpandedWidgetPlacement] = ExpandedWidgetPlacement.defaultBoard()
+
+    /// Visible island chrome in screen coordinates while expanded; used so leave-to-dismiss ignores transparent panel margins.
+    var islandExpandedSurfaceScreenRect: CGRect?
 
     /// Notification-driven surfaces always show the session list body.
     var forcesExpandedSessionsBody: Bool {
@@ -430,6 +433,10 @@ final class AppModel {
     func setStatusColor(_ color: Color, for phase: SessionPhase) {
         guard let hex = color.opaqueHexString else { return }
         statusColorHexes[phase] = hex
+    }
+
+    func setIslandExpandedSurfaceScreenRect(_ rect: CGRect?) {
+        islandExpandedSurfaceScreenRect = rect
     }
 
     func updateExpandedWidgetPlacement(_ placement: ExpandedWidgetPlacement) {
@@ -643,7 +650,7 @@ final class AppModel {
         hideIdleIslandToEdge = UserDefaults.standard.bool(forKey: Self.islandHideIdleToEdgeDefaultsKey)
         islandPixelShapeStyle = IslandPixelShapeStyle(
             rawValue: UserDefaults.standard.string(forKey: Self.islandPixelShapeStyleDefaultsKey) ?? ""
-        ) ?? .bars
+        ) ?? .face
         customAvatarImage = AvatarImageStore.currentImage()
         if let saved = UserDefaults.standard.dictionary(forKey: Self.islandStatusColorsDefaultsKey) as? [String: String] {
             var colors = Self.defaultStatusColors

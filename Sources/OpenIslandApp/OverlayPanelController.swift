@@ -374,6 +374,19 @@ final class OverlayPanelController {
             return false
         }
 
+        // Prefer the actual SwiftUI‑measured island pill so transparent panel
+        // margins below / beside the chrome do not keep the pointer “inside”.
+        if let island = model.islandExpandedSurfaceScreenRect,
+           island.width > 2, island.height > 2 {
+            let r = NSRect(
+                x: island.origin.x,
+                y: island.origin.y,
+                width: island.size.width,
+                height: island.size.height
+            )
+            return Self.rectContainsIncludingEdges(r, point: screenPoint)
+        }
+
         // The window is always at opened size, but the visible content area
         // is the inner content rect (excluding shadow insets).
         guard let contentRect = contentRect(for: model, in: panel.frame) else {

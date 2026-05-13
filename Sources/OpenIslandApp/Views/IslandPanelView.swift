@@ -366,6 +366,11 @@ struct IslandPanelView: View {
                 }
             }
             .frame(width: surfaceWidth, height: surfaceHeight, alignment: .top)
+            .background {
+                IslandExpandedSurfaceFrameReporter(isExpanded: usesOpenedVisualState) { rect in
+                    model.setIslandExpandedSurfaceScreenRect(rect)
+                }
+            }
         }
         .scaleEffect(usesOpenedVisualState ? 1 : (isHovering ? IslandChromeMetrics.closedHoverScale : 1), anchor: .top)
         .padding(.horizontal, panelShadowHorizontalInset)
@@ -1068,13 +1073,23 @@ struct IslandPanelView: View {
     }
 
     private func usageColor(for percentage: Double) -> Color {
+        if model.isCustomAppearance {
+            switch percentage {
+            case 90...:
+                return model.statusColor(for: .waitingForApproval)
+            case 70..<90:
+                return model.statusColor(for: .waitingForAnswer)
+            default:
+                return model.statusColor(for: .running)
+            }
+        }
         switch percentage {
         case 90...:
-            .red.opacity(0.95)
+            return Color.red.opacity(0.95)
         case 70..<90:
-            .orange.opacity(0.95)
+            return Color.orange.opacity(0.95)
         default:
-            .green.opacity(0.95)
+            return Color.green.opacity(0.95)
         }
     }
 

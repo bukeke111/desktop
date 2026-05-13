@@ -37,6 +37,8 @@ enum IslandClosedDisplayStyle: String, CaseIterable, Identifiable {
 }
 
 enum IslandPixelShapeStyle: String, CaseIterable, Identifiable {
+    /// Blinking low-res face (default in personalization).
+    case face
     case bars
     case steps
     case blocks

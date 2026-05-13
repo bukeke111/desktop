@@ -128,6 +128,7 @@ final class OverlayUICoordinator {
             },
             afterStateChange: { [weak self] in
                 self?.autoCollapseSurfaceHasBeenEntered = false
+                self?.appModel?.setIslandExpandedSurfaceScreenRect(nil)
                 self?.appModel?.measuredNotificationContentHeight = 0
             }
         )

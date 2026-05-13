@@ -308,6 +308,7 @@ struct AppearanceSettingsPane: View {
 
     private func pixelShapeTitle(_ style: IslandPixelShapeStyle) -> String {
         switch style {
+        case .face:  lang.t("settings.appearance.pixelShape.face")
         case .bars:   lang.t("settings.appearance.pixelShape.bars")
         case .steps:  lang.t("settings.appearance.pixelShape.steps")
         case .blocks: lang.t("settings.appearance.pixelShape.blocks")

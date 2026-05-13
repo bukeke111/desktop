@@ -18,6 +18,13 @@ struct IslandPixelGlyph: View {
                 .scaledToFill()
                 .frame(width: min(width, height), height: min(width, height))
                 .clipShape(Circle())
+        } else if style == .face {
+            ClosedIslandMoodPixelView(
+                mood: .calm,
+                isAnimating: isAnimating,
+                tint: tint
+            )
+            .frame(width: width, height: height)
         } else if style == .bars || style == .custom {
             OpenIslandBrandMark(
                 size: min(width, height),
@@ -49,6 +56,8 @@ struct IslandPixelGlyph: View {
 extension IslandPixelShapeStyle {
     fileprivate var chartFrames: [([Int], [Int])] {
         switch self {
+        case .face:
+            [([1, 3, 2, 1], [2, 3, 1])]
         case .bars:
             [([1, 3, 2, 1], [2, 3, 1]),
              ([2, 2, 3, 1], [1, 2, 3]),
