@@ -569,13 +569,13 @@ struct IslandPanelView: View {
                 installHooksHint
             }
 
+            if model.showsExpandedIslandBodyModeToggle {
+                expandedIslandModePicker
+            }
+
             if model.shouldShowSessionBootstrapPlaceholder && !model.settingsWidgetLibraryArrangeSessionActive {
                 sessionBootstrapPlaceholder
             } else {
-                if model.showsExpandedIslandBodyModeToggle {
-                    expandedIslandModePicker
-                }
-
                 Group {
                     switch model.effectiveExpandedIslandContentMode {
                     case .widgets:

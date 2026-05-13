@@ -322,6 +322,9 @@ struct WidgetLibrarySettingsPane: View {
 
     private var lang: LanguageManager { model.lang }
 
+    @State private var draftWidgetBoardHeight: CGFloat = 320
+    @State private var showSavedConfirmation = false
+
     var body: some View {
         Form {
             Section {
@@ -329,6 +332,54 @@ struct WidgetLibrarySettingsPane: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Section {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text(lang.t("settings.widgetLibrary.boardHeightValue"))
+                        Spacer()
+                        Text("\(Int(draftWidgetBoardHeight))")
+                            .font(.system(.body, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    Slider(value: $draftWidgetBoardHeight, in: 220...560, step: 10) {
+                        EmptyView()
+                    } minimumValueLabel: {
+                        Text("220")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    } maximumValueLabel: {
+                        Text("560")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
+                    .accessibilityLabel(lang.t("settings.widgetLibrary.boardHeight"))
+                    Text(lang.t("settings.widgetLibrary.boardHeight.help"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    HStack(spacing: 12) {
+                        Button(lang.t("settings.widgetLibrary.save")) {
+                            model.expandedWidgetBoardMinHeightPoints = draftWidgetBoardHeight
+                            showSavedConfirmation = true
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .seconds(2.2))
+                                showSavedConfirmation = false
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+
+                        if showSavedConfirmation {
+                            Text(lang.t("settings.widgetLibrary.saved"))
+                                .font(.callout)
+                                .foregroundStyle(.green)
+                        }
+                    }
+                }
+            } header: {
+                Text(lang.t("settings.widgetLibrary.boardHeight"))
             }
 
             Section(lang.t("settings.expandedIsland.layout")) {
@@ -339,6 +390,12 @@ struct WidgetLibrarySettingsPane: View {
         }
         .formStyle(.grouped)
         .navigationTitle(lang.t("settings.tab.widgetLibrary"))
+        .onAppear {
+            draftWidgetBoardHeight = model.expandedWidgetBoardMinHeightPoints
+        }
+        .onChange(of: model.expandedWidgetBoardMinHeightPoints) { _, newValue in
+            draftWidgetBoardHeight = newValue
+        }
     }
 }
 

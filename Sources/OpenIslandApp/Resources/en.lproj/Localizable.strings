@@ -169,6 +169,11 @@
 "settings.expandedIsland.resetLayout" = "Reset widget positions to default";
 
 "settings.widgetLibrary.intro" = "The island opens on the widget board. Tiles show a minus badge and wobble like iOS home-screen edit mode. Drag to reposition on a 7×4 grid (one cell is the smallest tile). Switch to another settings section to return the island to idle.";
+"settings.widgetLibrary.boardHeight" = "Widget board height";
+"settings.widgetLibrary.boardHeightValue" = "Canvas height (pt)";
+"settings.widgetLibrary.boardHeight.help" = "Drag the slider, then click Save to apply. If the island is expanded, the panel height updates immediately.";
+"settings.widgetLibrary.save" = "Save settings";
+"settings.widgetLibrary.saved" = "Saved";
 
 /* Island Panel - Session List */
 "island.showAll" = "Show all %lld sessions";

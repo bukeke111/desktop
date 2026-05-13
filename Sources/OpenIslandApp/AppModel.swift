@@ -28,6 +28,7 @@ final class AppModel {
     private static let suppressFrontmostNotificationsDefaultsKey = "app.suppressFrontmostNotifications"
     private static let expandedIslandContentModeDefaultsKey = "appearance.island.expandedContentMode"
     private static let expandedWidgetPlacementsDefaultsKey = "appearance.island.expandedWidgetPlacements.v1"
+    private static let expandedWidgetBoardMinHeightDefaultsKey = "appearance.island.expandedWidgetBoardMinHeightPts"
 
     static let defaultStatusColors: [SessionPhase: String] = [
         .running: "#6E9FFF",
@@ -39,6 +40,10 @@ final class AppModel {
     private static let liveSessionStalenessWindow: TimeInterval = 15 * 60
     private static let jumpOverlayDismissLeadTime: Duration = .milliseconds(20)
     static let hoverOpenDelay: TimeInterval = 0.15
+
+    private static func clampExpandedWidgetBoardMinHeight(_ value: CGFloat) -> CGFloat {
+        min(max(value, 220), 560)
+    }
 
     struct AcceptanceStep: Identifiable {
         let id: String
@@ -347,6 +352,20 @@ final class AppModel {
         didSet {
             guard expandedIslandContentMode != oldValue else { return }
             UserDefaults.standard.set(expandedIslandContentMode.rawValue, forKey: Self.expandedIslandContentModeDefaultsKey)
+            refreshOverlayPlacementIfVisible()
+        }
+    }
+
+    /// Minimum height of the expanded widget board canvas (below the mode picker); adjustable in Settings → 组件库.
+    var expandedWidgetBoardMinHeightPoints: CGFloat = 320 {
+        didSet {
+            let clamped = Self.clampExpandedWidgetBoardMinHeight(expandedWidgetBoardMinHeightPoints)
+            if clamped != expandedWidgetBoardMinHeightPoints {
+                expandedWidgetBoardMinHeightPoints = clamped
+                return
+            }
+            guard expandedWidgetBoardMinHeightPoints != oldValue else { return }
+            UserDefaults.standard.set(Double(expandedWidgetBoardMinHeightPoints), forKey: Self.expandedWidgetBoardMinHeightDefaultsKey)
             refreshOverlayPlacementIfVisible()
         }
     }
@@ -676,6 +695,11 @@ final class AppModel {
             expandedWidgetPlacements = decoded.map { $0.clamped() }
         } else {
             expandedWidgetPlacements = ExpandedWidgetPlacement.defaultBoard()
+        }
+
+        if UserDefaults.standard.object(forKey: Self.expandedWidgetBoardMinHeightDefaultsKey) != nil {
+            let raw = CGFloat(UserDefaults.standard.double(forKey: Self.expandedWidgetBoardMinHeightDefaultsKey))
+            expandedWidgetBoardMinHeightPoints = Self.clampExpandedWidgetBoardMinHeight(raw > 0 ? raw : 320)
         }
 
         overlay.appModel = self

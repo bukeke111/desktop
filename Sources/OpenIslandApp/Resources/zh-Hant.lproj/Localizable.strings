@@ -169,6 +169,11 @@
 "settings.expandedIsland.resetLayout" = "還原預設位置";
 
 "settings.widgetLibrary.intro" = "靈動島會展開到小工具看板：每個元件左上角為減號，抖動效果接近 iOS 主畫面編輯模式。拖移時依 7×4 網格吸附，最小佔位為 1 格。切換到其他設定分類後，島回到靜息狀態（仍可懸停展開）。";
+"settings.widgetLibrary.boardHeight" = "元件區域高度";
+"settings.widgetLibrary.boardHeightValue" = "看板高度（點）";
+"settings.widgetLibrary.boardHeight.help" = "拖移滑桿後點「儲存設定」套用。若靈動島已展開，面板高度會立即更新。";
+"settings.widgetLibrary.save" = "儲存設定";
+"settings.widgetLibrary.saved" = "已儲存";
 
 /* Island Panel - Session List */
 "island.showAll" = "顯示全部 %lld 個工作階段";

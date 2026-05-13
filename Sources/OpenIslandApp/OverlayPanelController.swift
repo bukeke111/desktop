@@ -565,6 +565,10 @@ final class OverlayPanelController {
     }
 
     private func openedContentHeight(for model: AppModel) -> CGFloat {
+        if model.effectiveExpandedIslandContentMode == .widgets && !model.forcesExpandedSessionsBody {
+            return model.expandedWidgetBoardMinHeightPoints + IslandChromeMetrics.expandedIslandWidgetBoardChromeHeight
+        }
+
         let now = Date.now
         let visibleSessions = openedVisibleSessions(
             sessions: model.islandListSessions

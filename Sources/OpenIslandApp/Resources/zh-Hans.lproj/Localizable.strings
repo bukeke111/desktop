@@ -169,6 +169,11 @@
 "settings.expandedIsland.resetLayout" = "恢复默认位置";
 
 "settings.widgetLibrary.intro" = "灵动岛会展开到小组件看板：每个组件左上角为减号，抖动效果接近 iOS 主屏幕编辑模式。拖拽时按 7×4 网格吸附，最小占位为 1 格。切换到其他设置分类后，岛回到静息态（仍可悬停展开）。";
+"settings.widgetLibrary.boardHeight" = "组件区域高度";
+"settings.widgetLibrary.boardHeightValue" = "看板高度（点）";
+"settings.widgetLibrary.boardHeight.help" = "拖动滑块后点击「保存设置」生效。若灵动岛已展开，面板高度会立即更新。";
+"settings.widgetLibrary.save" = "保存设置";
+"settings.widgetLibrary.saved" = "已保存";
 
 /* Island Panel - Session List */
 "island.showAll" = "显示全部 %lld 个会话";

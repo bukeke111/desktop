@@ -103,7 +103,7 @@ struct ExpandedIslandWidgetBoardView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(minHeight: 320)
+        .frame(minHeight: model.expandedWidgetBoardMinHeightPoints)
         .onChange(of: arrange) { _, isArranging in
             if !isArranging { resetDragState() }
         }
