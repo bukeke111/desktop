@@ -130,6 +130,7 @@ final class OverlayUICoordinator {
                 self?.autoCollapseSurfaceHasBeenEntered = false
                 self?.appModel?.setIslandExpandedSurfaceScreenRect(nil)
                 self?.appModel?.measuredNotificationContentHeight = 0
+                self?.appModel?.measuredVirtualKeyboardContentHeight = 0
             }
         )
     }
@@ -157,6 +158,7 @@ final class OverlayUICoordinator {
         // measurements from a previous notification don't mis-size the new one.
         if surface != islandSurface {
             appModel?.measuredNotificationContentHeight = 0
+            appModel?.measuredVirtualKeyboardContentHeight = 0
         }
 
         islandSurface = surface

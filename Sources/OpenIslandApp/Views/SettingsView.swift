@@ -29,7 +29,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .sound:      lang.t("settings.tab.sound")
         case .watch:      "Watch"
         case .widgetLibrary: lang.t("settings.tab.widgetLibrary")
-        case .shortcuts:  lang.t("settings.tab.shortcuts")
+        case .shortcuts:  lang.t("settings.sidebar.advancedVirtualKeyboard")
         case .lab:        lang.t("settings.tab.lab")
         case .about:      lang.t("settings.tab.about")
         }
@@ -94,13 +94,27 @@ enum SettingsSection: String, CaseIterable {
     }
 }
 
+// MARK: - Shortcuts (Advanced) sub-routes
+
+enum ShortcutsSettingsRoute: String, CaseIterable, Identifiable, Hashable {
+    case general
+    case virtualKeyboard
+
+    var id: String { rawValue }
+}
+
 // MARK: - Root settings view
 
 struct SettingsView: View {
     var model: AppModel
     @State private var selectedTab: SettingsTab = .general
+    @State private var shortcutsRoute: ShortcutsSettingsRoute = .general
 
     private var lang: LanguageManager { model.lang }
+
+    private var isVirtualKeyboardSettingsVisible: Bool {
+        selectedTab == .shortcuts && shortcutsRoute == .virtualKeyboard
+    }
 
     var body: some View {
         NavigationSplitView {
@@ -112,13 +126,37 @@ struct SettingsView: View {
         .frame(minWidth: 680, idealWidth: 780, minHeight: 480, idealHeight: 560)
         .preferredColorScheme(.dark)
         .onAppear {
-            model.syncSettingsSidebarWithIsland(selectedTab: selectedTab)
+            model.syncSettingsSidebarWithIsland(
+                selectedTab: selectedTab,
+                isVirtualKeyboardSettingsVisible: isVirtualKeyboardSettingsVisible
+            )
         }
         .onChange(of: selectedTab) { _, newTab in
-            model.syncSettingsSidebarWithIsland(selectedTab: newTab)
+            model.syncSettingsSidebarWithIsland(
+                selectedTab: newTab,
+                isVirtualKeyboardSettingsVisible: newTab == .shortcuts && shortcutsRoute == .virtualKeyboard
+            )
+            if newTab != .shortcuts {
+                shortcutsRoute = .general
+            }
+        }
+        .onChange(of: shortcutsRoute) { _, _ in
+            guard selectedTab == .shortcuts else { return }
+            model.syncSettingsSidebarWithIsland(
+                selectedTab: .shortcuts,
+                isVirtualKeyboardSettingsVisible: shortcutsRoute == .virtualKeyboard
+            )
         }
         .onReceive(NotificationCenter.default.publisher(for: .openIslandSelectSetupTab)) { _ in
             selectedTab = .setup
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .openIslandSelectVirtualKeyboardTab)) { _ in
+            shortcutsRoute = .virtualKeyboard
+            selectedTab = .shortcuts
+            model.syncSettingsSidebarWithIsland(
+                selectedTab: .shortcuts,
+                isVirtualKeyboardSettingsVisible: true
+            )
         }
     }
 
@@ -160,14 +198,14 @@ struct SettingsView: View {
                 DisplaySettingsPane(model: model)
             case .expandedIsland:
                 ExpandedIslandSettingsPane(model: model)
+            case .shortcuts:
+                ShortcutsSettingsPane(model: model, selection: $shortcutsRoute)
             case .sound:
                 SoundSettingsPane(model: model)
             case .watch:
                 WatchSettingsPane(model: model)
             case .widgetLibrary:
                 WidgetLibrarySettingsPane(model: model)
-            case .shortcuts:
-                PlaceholderSettingsPane(model: model, titleKey: "settings.tab.shortcuts", subtitleKey: "settings.shortcuts.comingSoon")
             case .lab:
                 PlaceholderSettingsPane(model: model, titleKey: "settings.tab.lab", subtitleKey: "settings.lab.comingSoon")
             case .about:
@@ -188,12 +226,33 @@ struct SettingsView: View {
 // MARK: - General
 
 struct GeneralSettingsPane: View {
-    var model: AppModel
+    @Bindable var model: AppModel
 
     private var lang: LanguageManager { model.lang }
 
     var body: some View {
         Form {
+            Section {
+                HStack(alignment: .center, spacing: 14) {
+                    Text(lang.t("settings.general.deviceName"))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 8)
+                    TextField(
+                        "",
+                        text: $model.expandedIslandDeviceName,
+                        prompt: Text(lang.t("expandedIsland.brandName"))
+                    )
+                    .textFieldStyle(.roundedBorder)
+                    .multilineTextAlignment(.trailing)
+                    .frame(minWidth: 120, maxWidth: .infinity, alignment: .trailing)
+                }
+            } header: {
+                Text(lang.t("settings.general.deviceName.section"))
+            } footer: {
+                Text(lang.t("settings.general.deviceName.help"))
+            }
+
             Section(lang.t("settings.section.system")) {
                 Toggle(lang.t("settings.general.launchAtLogin"), isOn: Binding(
                     get: { model.launchAtLoginEnabled },
@@ -297,6 +356,7 @@ struct ExpandedIslandSettingsPane: View {
                     set: { model.expandedIslandContentMode = $0 }
                 )) {
                     Text(lang.t("expandedIsland.mode.sessions")).tag(ExpandedIslandContentMode.sessions)
+                    Text(lang.t("expandedIsland.mode.virtualKeyboard")).tag(ExpandedIslandContentMode.virtualKeyboard)
                     Text(lang.t("expandedIsland.mode.widgets")).tag(ExpandedIslandContentMode.widgets)
                 }
                 .pickerStyle(.inline)
@@ -315,15 +375,94 @@ struct ExpandedIslandSettingsPane: View {
     }
 }
 
-// MARK: - Widget library (arrange on island)
+// MARK: - Shortcuts (Advanced)
 
-struct WidgetLibrarySettingsPane: View {
-    var model: AppModel
+struct ShortcutsSettingsPane: View {
+    @Bindable var model: AppModel
+    @Binding var selection: ShortcutsSettingsRoute
 
     private var lang: LanguageManager { model.lang }
 
-    @State private var draftWidgetBoardHeight: CGFloat = 320
-    @State private var showSavedConfirmation = false
+    var body: some View {
+        NavigationSplitView {
+            List(selection: $selection) {
+                ForEach(ShortcutsSettingsRoute.allCases) { route in
+                    Label(title(for: route), systemImage: icon(for: route))
+                        .tag(route)
+                }
+            }
+            .listStyle(.sidebar)
+            .navigationSplitViewColumnWidth(min: 168, ideal: 196, max: 240)
+        } detail: {
+            Group {
+                switch selection {
+                case .general:
+                    PlaceholderSettingsPane(
+                        model: model,
+                        titleKey: "settings.shortcuts.sub.hotkeys",
+                        subtitleKey: "settings.shortcuts.comingSoon"
+                    )
+                case .virtualKeyboard:
+                    VirtualKeyboardSettingsPane(model: model)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+        .navigationTitle(lang.t("settings.sidebar.advancedVirtualKeyboard"))
+    }
+
+    private func title(for route: ShortcutsSettingsRoute) -> String {
+        switch route {
+        case .general:
+            lang.t("settings.shortcuts.sub.hotkeys")
+        case .virtualKeyboard:
+            lang.t("settings.tab.virtualKeyboard")
+        }
+    }
+
+    private func icon(for route: ShortcutsSettingsRoute) -> String {
+        switch route {
+        case .general:
+            "command.circle"
+        case .virtualKeyboard:
+            "keyboard"
+        }
+    }
+}
+
+// MARK: - Virtual keyboard
+
+struct VirtualKeyboardSettingsPane: View {
+    @Bindable var model: AppModel
+
+    private var lang: LanguageManager { model.lang }
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(isOn: Binding(
+                    get: { model.virtualKeyboardSoundEnabled },
+                    set: { model.virtualKeyboardSoundEnabled = $0 }
+                )) {
+                    Text(lang.t("virtualKeyboard.settings.sound"))
+                }
+            } header: {
+                Text(lang.t("virtualKeyboard.settings.section.behavior"))
+            } footer: {
+                Text(lang.t("virtualKeyboard.settings.footer"))
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle(lang.t("settings.tab.virtualKeyboard"))
+    }
+}
+
+// MARK: - Widget library (arrange on island)
+
+struct WidgetLibrarySettingsPane: View {
+    @Bindable var model: AppModel
+
+    private var lang: LanguageManager { model.lang }
 
     var body: some View {
         Form {
@@ -335,16 +474,45 @@ struct WidgetLibrarySettingsPane: View {
             }
 
             Section {
+                HStack(spacing: 12) {
+                    Button {
+                        model.settingsWidgetLibraryBoardEditingActive = true
+                    } label: {
+                        Text(lang.t("settings.widgetLibrary.editLayout"))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(model.settingsWidgetLibraryBoardEditingActive)
+
+                    Button {
+                        model.settingsWidgetLibraryBoardEditingActive = false
+                    } label: {
+                        Text(lang.t("settings.widgetLibrary.saveLayout"))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!model.settingsWidgetLibraryBoardEditingActive)
+                }
+            } header: {
+                Text(lang.t("settings.widgetLibrary.layoutEdit.section"))
+            } footer: {
+                Text(lang.t("settings.widgetLibrary.layoutEdit.help"))
+            }
+
+            Section {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Text(lang.t("settings.widgetLibrary.boardHeightValue"))
                         Spacer()
-                        Text("\(Int(draftWidgetBoardHeight))")
+                        Text("\(Int(model.expandedWidgetBoardMinHeightPoints))")
                             .font(.system(.body, design: .rounded))
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
-                    Slider(value: $draftWidgetBoardHeight, in: 220...560, step: 10) {
+                    Slider(value: Binding(
+                        get: { model.expandedWidgetBoardMinHeightPoints },
+                        set: { model.expandedWidgetBoardMinHeightPoints = $0 }
+                    ), in: 220...560, step: 10) {
                         EmptyView()
                     } minimumValueLabel: {
                         Text("220")
@@ -359,24 +527,6 @@ struct WidgetLibrarySettingsPane: View {
                     Text(lang.t("settings.widgetLibrary.boardHeight.help"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-
-                    HStack(spacing: 12) {
-                        Button(lang.t("settings.widgetLibrary.save")) {
-                            model.expandedWidgetBoardMinHeightPoints = draftWidgetBoardHeight
-                            showSavedConfirmation = true
-                            Task { @MainActor in
-                                try? await Task.sleep(for: .seconds(2.2))
-                                showSavedConfirmation = false
-                            }
-                        }
-                        .buttonStyle(.borderedProminent)
-
-                        if showSavedConfirmation {
-                            Text(lang.t("settings.widgetLibrary.saved"))
-                                .font(.callout)
-                                .foregroundStyle(.green)
-                        }
-                    }
                 }
             } header: {
                 Text(lang.t("settings.widgetLibrary.boardHeight"))
@@ -391,10 +541,10 @@ struct WidgetLibrarySettingsPane: View {
         .formStyle(.grouped)
         .navigationTitle(lang.t("settings.tab.widgetLibrary"))
         .onAppear {
-            draftWidgetBoardHeight = model.expandedWidgetBoardMinHeightPoints
+            model.ensureExpandedIslandForWidgetLibraryPreview()
         }
-        .onChange(of: model.expandedWidgetBoardMinHeightPoints) { _, newValue in
-            draftWidgetBoardHeight = newValue
+        .onChange(of: model.expandedWidgetBoardMinHeightPoints) { _, _ in
+            model.ensureExpandedIslandForWidgetLibraryPreview()
         }
     }
 }

@@ -334,7 +334,7 @@ struct IslandPanelView: View {
 
                     openedContent
                         .frame(width: openedWidth - 24)
-                        .frame(maxHeight: usesOpenedVisualState ? currentHeight - closedNotchHeight - 12 : 0, alignment: .top)
+                        .frame(maxHeight: usesOpenedVisualState ? currentHeight - closedNotchHeight - IslandChromeMetrics.expandedIslandComponentSpacing : 0, alignment: .top)
                         .opacity(usesOpenedVisualState ? 1 : 0)
                         .clipped()
                 }
@@ -511,7 +511,7 @@ struct IslandPanelView: View {
                 .padding(.top, Self.headerTopPadding)
             }
         } else {
-            HStack(spacing: 12) {
+            HStack(spacing: IslandChromeMetrics.expandedIslandComponentSpacing) {
                 openedUsageSummary
                     .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -564,7 +564,7 @@ struct IslandPanelView: View {
     }
 
     private var openedContent: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: IslandChromeMetrics.expandedIslandComponentSpacing) {
             if !model.hasAnyInstalledAgent {
                 installHooksHint
             }
@@ -580,6 +580,8 @@ struct IslandPanelView: View {
                     switch model.effectiveExpandedIslandContentMode {
                     case .widgets:
                         ExpandedIslandWidgetBoardView(model: model)
+                    case .virtualKeyboard:
+                        ExpandedIslandVirtualKeyboardView(model: model)
                     case .sessions:
                         if model.islandListSessions.isEmpty {
                             emptyState
@@ -591,7 +593,7 @@ struct IslandPanelView: View {
             }
         }
         .padding(.horizontal, 18)
-        .padding(.top, 8)
+        .padding(.top, IslandChromeMetrics.expandedIslandComponentSpacing)
         .padding(.bottom, 0)
     }
 
@@ -604,10 +606,10 @@ struct IslandPanelView: View {
             )
         ) {
             Text(model.lang.t("expandedIsland.mode.sessions")).tag(ExpandedIslandContentMode.sessions)
+            Text(model.lang.t("expandedIsland.mode.virtualKeyboard")).tag(ExpandedIslandContentMode.virtualKeyboard)
             Text(model.lang.t("expandedIsland.mode.widgets")).tag(ExpandedIslandContentMode.widgets)
         }
         .pickerStyle(.segmented)
-        .padding(.bottom, 4)
     }
 
     /// Persistent hint at the top of the expanded island while no agent
@@ -619,7 +621,7 @@ struct IslandPanelView: View {
         Button {
             model.showOnboarding()
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: IslandChromeMetrics.expandedIslandComponentSpacing) {
                 Image(systemName: "sparkles")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Color.accentColor)
@@ -648,7 +650,7 @@ struct IslandPanelView: View {
     }
 
     private var sessionBootstrapPlaceholder: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: IslandChromeMetrics.expandedIslandComponentSpacing) {
             Spacer()
             ProgressView()
                 .progressViewStyle(.circular)
@@ -666,7 +668,7 @@ struct IslandPanelView: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: IslandChromeMetrics.expandedIslandComponentSpacing) {
             Spacer()
             Text(model.lang.t("island.noTerminals"))
                 .font(.system(size: 14, weight: .medium))
@@ -715,7 +717,7 @@ struct IslandPanelView: View {
                     }
             } else {
                 // List mode: scroll when content exceeds the panel's available space.
-                // The parent frame constraint (currentHeight - closedNotchHeight - 12)
+                // The parent frame constraint (currentHeight - closedNotchHeight - expandedIslandComponentSpacing)
                 // determines the viewport; ScrollView handles overflow naturally.
                 ScrollView(.vertical) {
                     sessionListContent(context: context)
@@ -729,7 +731,7 @@ struct IslandPanelView: View {
 
     @ViewBuilder
     private func sessionListContent(context: TimelineViewDefaultContext) -> some View {
-        VStack(spacing: 6) {
+        VStack(spacing: IslandChromeMetrics.expandedIslandComponentSpacing) {
             if isNotificationMode, let session = model.activeIslandCardSession {
                 IslandSessionRow(
                     session: session,
@@ -809,8 +811,8 @@ struct IslandPanelView: View {
                 usageSummaryView(providers, layout: .minimal, horizontalAlignment: .leading)
             }
         } else {
-            HStack(spacing: 8) {
-                Text(model.lang.t("app.name"))
+            HStack(spacing: IslandChromeMetrics.expandedIslandComponentSpacing) {
+                Text(model.expandedIslandDeviceDisplayName)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.9))
 

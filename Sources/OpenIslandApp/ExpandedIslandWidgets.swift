@@ -4,6 +4,7 @@ import SwiftUI
 /// What fills the **opened** island body below the header.
 enum ExpandedIslandContentMode: String, Codable, CaseIterable, Identifiable, Sendable {
     case sessions
+    case virtualKeyboard
     case widgets
 
     var id: String { rawValue }
@@ -13,8 +14,8 @@ enum ExpandedIslandContentMode: String, Codable, CaseIterable, Identifiable, Sen
 enum ExpandedIslandWidgetGrid: Sendable {
     static let columns = 7
     static let rows = 4
-    /// Visual gap between adjacent widgets (iOS home-screen style gutters).
-    static let interWidgetGapPoints: CGFloat = 12
+    /// Visual gap between adjacent widgets (iOS home-screen style gutters); matches `IslandChromeMetrics.expandedIslandComponentSpacing`.
+    static var interWidgetGapPoints: CGFloat { IslandChromeMetrics.expandedIslandComponentSpacing }
 
     static var cellWidth: CGFloat { 1 / CGFloat(columns) }
     static var cellHeight: CGFloat { 1 / CGFloat(rows) }

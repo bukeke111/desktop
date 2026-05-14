@@ -56,3 +56,12 @@ enum ClosedIslandVoiceInputPhase: Equatable, Sendable {
     case listening
     case awaitingResponse
 }
+
+/// One finalized line in the expanded virtual-keyboard voice transcript history.
+/// STT / dictation layers append by updating `AppModel.voiceInputLiveTranscript` while
+/// `closedIslandVoiceInputPhase == .listening`, then move text into history on `.awaitingResponse`.
+struct VoiceInputHistoryEntry: Identifiable, Equatable, Sendable {
+    let id: UUID
+    let createdAt: Date
+    var text: String
+}

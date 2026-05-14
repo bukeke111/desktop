@@ -10,6 +10,8 @@ extension Notification.Name {
     /// user to the right place without `SettingsView`'s `@State` having
     /// to leak into `AppModel`.
     static let openIslandSelectSetupTab = Notification.Name("openIslandSelectSetupTab")
+    /// Posted to open Settings on the Virtual Keyboard tab (from the island keyboard).
+    static let openIslandSelectVirtualKeyboardTab = Notification.Name("openIslandSelectVirtualKeyboardTab")
 }
 
 @MainActor
@@ -27,6 +29,8 @@ final class AppModel {
     private static let completionReplyEnabledDefaultsKey = "feature.completionReply.enabled"
     private static let suppressFrontmostNotificationsDefaultsKey = "app.suppressFrontmostNotifications"
     private static let expandedIslandContentModeDefaultsKey = "appearance.island.expandedContentMode"
+    private static let expandedIslandDeviceNameKey = "appearance.island.expandedDeviceName"
+    private static let virtualKeyboardSoundEnabledKey = "virtualKeyboard.soundEnabled"
     private static let expandedWidgetPlacementsDefaultsKey = "appearance.island.expandedWidgetPlacements.v1"
     private static let expandedWidgetBoardMinHeightDefaultsKey = "appearance.island.expandedWidgetBoardMinHeightPts"
 
@@ -43,6 +47,21 @@ final class AppModel {
 
     private static func clampExpandedWidgetBoardMinHeight(_ value: CGFloat) -> CGFloat {
         min(max(value, 220), 560)
+    }
+
+    /// Default first-column title when the user clears **Expanded island → Device name**.
+    static let expandedIslandDefaultDeviceName = "AhaKey"
+
+    private static func trimExpandedIslandDeviceName(_ raw: String) -> String {
+        raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func normalizeExpandedIslandDeviceName(_ raw: String) -> String {
+        var t = trimExpandedIslandDeviceName(raw)
+        if t.count > 32 {
+            t = String(t.prefix(32))
+        }
+        return t
     }
 
     struct AcceptanceStep: Identifiable {
@@ -205,7 +224,28 @@ final class AppModel {
     var isBridgeReady = false
 
     /// Closed-island center voice capsule. Wire from your speech / dictation layer.
-    var closedIslandVoiceInputPhase: ClosedIslandVoiceInputPhase = .idle
+    var closedIslandVoiceInputPhase: ClosedIslandVoiceInputPhase = .idle {
+        didSet {
+            guard closedIslandVoiceInputPhase != oldValue else { return }
+            applyClosedIslandVoicePhaseTransition(from: oldValue, to: closedIslandVoiceInputPhase)
+        }
+    }
+
+    /// Finalized voice lines (oldest → newest). Scroll in the virtual keyboard panel.
+    var voiceInputHistory: [VoiceInputHistoryEntry] = []
+
+    /// Live partial transcript for the current utterance (while listening).
+    var voiceInputLiveTranscript: String = ""
+
+    /// Measured body height of `ExpandedIslandVirtualKeyboardView` for panel sizing.
+    var measuredVirtualKeyboardContentHeight: CGFloat = 0 {
+        didSet {
+            let delta = abs(measuredVirtualKeyboardContentHeight - oldValue)
+            if delta >= 2, measuredVirtualKeyboardContentHeight > 0 {
+                refreshOverlayPlacementIfVisible()
+            }
+        }
+    }
 
     var lastActionMessage = "Waiting for agent hook events..." {
         didSet {
@@ -352,7 +392,36 @@ final class AppModel {
         didSet {
             guard expandedIslandContentMode != oldValue else { return }
             UserDefaults.standard.set(expandedIslandContentMode.rawValue, forKey: Self.expandedIslandContentModeDefaultsKey)
+            measuredVirtualKeyboardContentHeight = 0
             refreshOverlayPlacementIfVisible()
+        }
+    }
+
+    /// User-editable label in the expanded island header (first column when no usage meters).
+    var expandedIslandDeviceName: String = "AhaKey" {
+        didSet {
+            let normalized = Self.normalizeExpandedIslandDeviceName(expandedIslandDeviceName)
+            if normalized != expandedIslandDeviceName {
+                expandedIslandDeviceName = normalized
+                return
+            }
+            guard expandedIslandDeviceName != oldValue else { return }
+            UserDefaults.standard.set(expandedIslandDeviceName, forKey: Self.expandedIslandDeviceNameKey)
+            refreshOverlayPlacementIfVisible()
+        }
+    }
+
+    /// Resolved title for the expanded header (`trim`; empty → `expandedIslandDefaultDeviceName`).
+    var expandedIslandDeviceDisplayName: String {
+        let t = Self.trimExpandedIslandDeviceName(expandedIslandDeviceName)
+        return t.isEmpty ? Self.expandedIslandDefaultDeviceName : t
+    }
+
+    /// Key tap uses `NSSound.beep()` when enabled (virtual keyboard only).
+    var virtualKeyboardSoundEnabled: Bool = true {
+        didSet {
+            guard virtualKeyboardSoundEnabled != oldValue else { return }
+            UserDefaults.standard.set(virtualKeyboardSoundEnabled, forKey: Self.virtualKeyboardSoundEnabledKey)
         }
     }
 
@@ -390,20 +459,29 @@ final class AppModel {
         !forcesExpandedSessionsBody && !settingsWidgetLibraryArrangeSessionActive
     }
 
-    /// True while Settings →「组件库」is selected: island opens on the widget board with jiggle / grid-drag affordances.
+    /// True while Settings →「组件库」is selected: island opens on the widget board for preview / height tweaks.
     var settingsWidgetLibraryArrangeSessionActive = false
+
+    /// True after tapping **Edit** in Settings → Component Library: jiggle, minus badges, and grid dragging on the island.
+    var settingsWidgetLibraryBoardEditingActive = false
 
     /// Widget board is in “arrange” mode (minus badges, jiggle, draggable tiles snapped to grid).
     var expandedIslandWidgetArrangeMode: Bool {
-        settingsWidgetLibraryArrangeSessionActive && notchStatus == .opened
+        settingsWidgetLibraryArrangeSessionActive && settingsWidgetLibraryBoardEditingActive && notchStatus == .opened
     }
 
     /// Called when the settings sidebar selection changes, or when the settings window is dismissed.
-    func syncSettingsSidebarWithIsland(selectedTab: SettingsTab?, isClosingSettingsWindow: Bool = false) {
+    /// When the Shortcuts tab is selected, `isVirtualKeyboardSettingsVisible` is true only on the Virtual Keyboard sub-pane.
+    func syncSettingsSidebarWithIsland(
+        selectedTab: SettingsTab?,
+        isVirtualKeyboardSettingsVisible: Bool = false,
+        isClosingSettingsWindow: Bool = false
+    ) {
         let wasLibrary = settingsWidgetLibraryArrangeSessionActive
 
         if isClosingSettingsWindow {
             settingsWidgetLibraryArrangeSessionActive = false
+            settingsWidgetLibraryBoardEditingActive = false
             if notchStatus != .closed, !islandSurface.isNotificationCard {
                 notchClose()
             }
@@ -412,7 +490,12 @@ final class AppModel {
 
         guard let selectedTab else {
             settingsWidgetLibraryArrangeSessionActive = false
+            settingsWidgetLibraryBoardEditingActive = false
             return
+        }
+
+        if selectedTab != .widgetLibrary {
+            settingsWidgetLibraryBoardEditingActive = false
         }
 
         switch selectedTab {
@@ -421,6 +504,14 @@ final class AppModel {
             expandedIslandContentMode = .widgets
             if notchStatus == .closed {
                 notchOpen(reason: .click, surface: .sessionList())
+            }
+        case .shortcuts:
+            settingsWidgetLibraryArrangeSessionActive = false
+            if isVirtualKeyboardSettingsVisible {
+                expandedIslandContentMode = .virtualKeyboard
+            }
+            if wasLibrary, notchStatus != .closed, !islandSurface.isNotificationCard {
+                notchClose()
             }
         default:
             settingsWidgetLibraryArrangeSessionActive = false
@@ -688,6 +779,14 @@ final class AppModel {
         expandedIslandContentMode = ExpandedIslandContentMode(
             rawValue: UserDefaults.standard.string(forKey: Self.expandedIslandContentModeDefaultsKey) ?? ""
         ) ?? .sessions
+
+        if let savedName = UserDefaults.standard.string(forKey: Self.expandedIslandDeviceNameKey) {
+            expandedIslandDeviceName = Self.normalizeExpandedIslandDeviceName(savedName)
+        }
+
+        if UserDefaults.standard.object(forKey: Self.virtualKeyboardSoundEnabledKey) != nil {
+            virtualKeyboardSoundEnabled = UserDefaults.standard.bool(forKey: Self.virtualKeyboardSoundEnabledKey)
+        }
         if let data = UserDefaults.standard.data(forKey: Self.expandedWidgetPlacementsDefaultsKey),
            let decoded = try? JSONDecoder().decode([ExpandedWidgetPlacement].self, from: data),
            !decoded.isEmpty
@@ -1080,6 +1179,15 @@ final class AppModel {
     func toggleOverlay() { overlay.toggleOverlay() }
     func notchOpen(reason: NotchOpenReason, surface: IslandSurface = .sessionList()) { overlay.notchOpen(reason: reason, surface: surface) }
     func notchClose() { overlay.notchClose() }
+
+    /// While Settings → Component Library is active, keep the island expanded on the widget board so height tweaks preview live.
+    func ensureExpandedIslandForWidgetLibraryPreview() {
+        guard settingsWidgetLibraryArrangeSessionActive else { return }
+        expandedIslandContentMode = .widgets
+        if notchStatus == .closed {
+            notchOpen(reason: .click, surface: .sessionList())
+        }
+    }
     func notchPop() { overlay.notchPop() }
     func performBootAnimation() { overlay.performBootAnimation() }
     func ensureOverlayPanel() { overlay.ensureOverlayPanel() }
@@ -1115,6 +1223,41 @@ final class AppModel {
         overlay.applyOverlayState(from: snapshot, presentOverlay: presentOverlay, autoCollapseNotificationCards: autoCollapseNotificationCards)
     }
 
+    private static let voiceInputHistoryMaxEntries = 200
+
+    /// Clears live and finalized voice lines in the expanded virtual keyboard.
+    func clearVirtualKeyboardVoiceTranscripts() {
+        voiceInputHistory.removeAll(keepingCapacity: false)
+        voiceInputLiveTranscript = ""
+    }
+
+    /// Speech / STT layer: replace the live partial line while `closedIslandVoiceInputPhase == .listening`.
+    func setVoiceInputLiveTranscriptForSTT(_ text: String) {
+        voiceInputLiveTranscript = text
+    }
+
+    private func applyClosedIslandVoicePhaseTransition(from oldPhase: ClosedIslandVoiceInputPhase, to newPhase: ClosedIslandVoiceInputPhase) {
+        if newPhase == .listening, oldPhase == .idle || oldPhase == .awaitingResponse {
+            voiceInputLiveTranscript = ""
+        }
+        if newPhase == .awaitingResponse, oldPhase == .listening {
+            finalizeVoiceUtteranceIntoHistory()
+        }
+        if newPhase == .idle, oldPhase == .listening {
+            finalizeVoiceUtteranceIntoHistory()
+        }
+    }
+
+    private func finalizeVoiceUtteranceIntoHistory() {
+        let trimmed = voiceInputLiveTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        voiceInputHistory.append(VoiceInputHistoryEntry(id: UUID(), createdAt: Date(), text: trimmed))
+        if voiceInputHistory.count > Self.voiceInputHistoryMaxEntries {
+            voiceInputHistory.removeFirst(voiceInputHistory.count - Self.voiceInputHistoryMaxEntries)
+        }
+        voiceInputLiveTranscript = ""
+    }
+
     /// Cycles `closedIslandVoiceInputPhase` for UI demos when `OPEN_ISLAND_CLOSED_ISLAND_VOICE_DEMO=1`.
     func startClosedIslandVoiceDemoLoopIfConfigured() {
         guard closedIslandVoiceDemoTask == nil else { return }
@@ -1123,7 +1266,15 @@ final class AppModel {
             try? await Task.sleep(for: .milliseconds(700))
             while !Task.isCancelled {
                 self.closedIslandVoiceInputPhase = .listening
-                try? await Task.sleep(for: .seconds(2.35))
+                let demoLine = "帮我打开终端，然后执行 git status。"
+                var built = ""
+                for ch in demoLine {
+                    guard !Task.isCancelled else { return }
+                    built.append(ch)
+                    self.voiceInputLiveTranscript = built
+                    try? await Task.sleep(for: .milliseconds(110))
+                }
+                try? await Task.sleep(for: .milliseconds(450))
                 guard !Task.isCancelled else { return }
                 self.closedIslandVoiceInputPhase = .awaitingResponse
                 try? await Task.sleep(for: .seconds(2.35))

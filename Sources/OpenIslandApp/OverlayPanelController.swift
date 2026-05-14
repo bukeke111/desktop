@@ -21,6 +21,8 @@ final class OverlayPanelController {
     // the measured height is not yet available (first notification render).
     private static let openedContentVerticalInsets: CGFloat = 52
     private static let openedEmptyStateHeight: CGFloat = 108
+    /// Pre-measurement fallback for virtual-keyboard body (scroll + hint + quick row + toolbar).
+    private static let openedVirtualKeyboardFallbackContentHeight: CGFloat = 288
     // Approval card: header row (~72) + actionableBody padding (16*2 + 14 bottom) + body content (~186)
     // Bumped to 310 to ensure the estimated panel height is never smaller than the actual rendered card.
     private static let approvalCardHeight: CGFloat = 310
@@ -565,8 +567,16 @@ final class OverlayPanelController {
     }
 
     private func openedContentHeight(for model: AppModel) -> CGFloat {
-        if model.effectiveExpandedIslandContentMode == .widgets && !model.forcesExpandedSessionsBody {
+        if model.effectiveExpandedIslandContentMode == .widgets, !model.forcesExpandedSessionsBody {
             return model.expandedWidgetBoardMinHeightPoints + IslandChromeMetrics.expandedIslandWidgetBoardChromeHeight
+        }
+
+        if model.effectiveExpandedIslandContentMode == .virtualKeyboard, !model.forcesExpandedSessionsBody {
+            let chrome = IslandChromeMetrics.expandedIslandWidgetBoardChromeHeight
+            if model.measuredVirtualKeyboardContentHeight > 0 {
+                return model.measuredVirtualKeyboardContentHeight + chrome
+            }
+            return Self.openedVirtualKeyboardFallbackContentHeight + chrome
         }
 
         let now = Date.now

@@ -1,15 +1,18 @@
 /* Common */
 "app.name" = "Open Island";
 "app.name.oss" = "Open Island OSS";
+"expandedIsland.brandName" = "AhaKey";
 "app.description" = "macOS companion for AI coding agents";
 
 /* Settings - Tab Labels */
 "settings.tab.general" = "General";
 "settings.tab.display" = "Display";
 "settings.tab.expandedIsland" = "Expanded Island";
+"settings.tab.virtualKeyboard" = "Virtual Keyboard";
 "settings.tab.widgetLibrary" = "Component Library";
 "settings.tab.sound" = "Sound";
 "settings.tab.shortcuts" = "Shortcuts";
+"settings.sidebar.advancedVirtualKeyboard" = "Virtual keyboard";
 "settings.tab.lab" = "Lab";
 "settings.tab.about" = "About";
 
@@ -18,6 +21,9 @@
 "settings.section.advanced" = "Advanced";
 
 /* Settings - General */
+"settings.general.deviceName.section" = "Expanded island";
+"settings.general.deviceName" = "Device name";
+"settings.general.deviceName.help" = "Shown as the first label in the expanded island header when usage meters are not visible. Leave blank to use “AhaKey”. Up to 32 characters.";
 "settings.general.launchAtLogin" = "Launch at Login";
 "settings.general.monitor" = "Monitor";
 "settings.general.automatic" = "Automatic";
@@ -122,6 +128,7 @@
 
 /* Settings - Placeholder */
 "settings.shortcuts.comingSoon" = "Keyboard shortcuts coming soon.";
+"settings.shortcuts.sub.hotkeys" = "Hotkeys";
 "settings.lab.comingSoon" = "Experimental features coming soon.";
 
 /* Settings - About */
@@ -145,6 +152,7 @@
 
 /* Expanded island — widget board */
 "expandedIsland.mode.sessions" = "Sessions";
+"expandedIsland.mode.virtualKeyboard" = "Keyboard";
 "expandedIsland.mode.widgets" = "Widgets";
 "expandedIsland.mode.pickerAccessibility" = "Expanded island content";
 "expandedIsland.widget.systemGauges" = "System gauges";
@@ -157,7 +165,7 @@
 "expandedIsland.stub.gpu" = "GPU";
 "expandedIsland.stub.mem" = "MEM";
 "expandedIsland.stub.notebookTitle" = "Notebook";
-"expandedIsland.stub.notebookBody" = "Welcome to Open Island — capture notes and quick snippets here.";
+"expandedIsland.stub.notebookBody" = "Welcome to AhaKey — capture notes and quick snippets here.";
 "expandedIsland.stub.notebookFooter" = "1 note";
 "expandedIsland.stub.clipboardTitle" = "Clipboard history";
 "expandedIsland.stub.clipboardEmpty" = "No history yet";
@@ -168,10 +176,33 @@
 "settings.expandedIsland.layout" = "Widget layout";
 "settings.expandedIsland.resetLayout" = "Reset widget positions to default";
 
-"settings.widgetLibrary.intro" = "The island opens on the widget board. Tiles show a minus badge and wobble like iOS home-screen edit mode. Drag to reposition on a 7×4 grid (one cell is the smallest tile). Switch to another settings section to return the island to idle.";
+/* Virtual keyboard (expanded island + settings) */
+"virtualKeyboard.bufferHint" = "Voice lines appear here while listening; scroll up to review earlier lines. Copy sends to the pasteboard — text is not typed into other apps.";
+"virtualKeyboard.voiceHistoryEmpty" = "No voice transcript yet.";
+"virtualKeyboard.voiceListeningPlaceholder" = "Listening…";
+"virtualKeyboard.space" = "space";
+"virtualKeyboard.copy" = "Copy";
+"virtualKeyboard.clear" = "Clear";
+"virtualKeyboard.copied" = "Copied to clipboard.";
+"virtualKeyboard.openSettings" = "Keyboard settings";
+"virtualKeyboard.settings.section.behavior" = "Behavior";
+"virtualKeyboard.settings.sound" = "Sound on key tap";
+"virtualKeyboard.settings.numberRow" = "Show number row (1–0)";
+"virtualKeyboard.settings.footer" = "The on-island keyboard fills a text buffer and uses the system pasteboard when you tap Copy. Sending keystrokes to the frontmost app is not supported in this build.";
+
+"virtualKeyboard.quick.voice" = "VoiceAgent";
+"virtualKeyboard.quick.device" = "Device";
+"virtualKeyboard.quick.approve" = "Approve";
+"virtualKeyboard.quick.oled" = "OLED";
+
+"settings.widgetLibrary.intro" = "The island opens on the widget board for preview. Use the slider below to change canvas height (live). Tap Edit to wobble tiles, show minus badges, and drag on a 7×4 grid; tap Save to finish editing.";
+"settings.widgetLibrary.layoutEdit.section" = "Widget layout";
+"settings.widgetLibrary.layoutEdit.help" = "Edit enables iOS-style jiggle and repositioning. Save hides the minus badge and stops wobble; positions you moved are kept automatically.";
+"settings.widgetLibrary.editLayout" = "Edit";
+"settings.widgetLibrary.saveLayout" = "Save";
 "settings.widgetLibrary.boardHeight" = "Widget board height";
 "settings.widgetLibrary.boardHeightValue" = "Canvas height (pt)";
-"settings.widgetLibrary.boardHeight.help" = "Drag the slider, then click Save to apply. If the island is expanded, the panel height updates immediately.";
+"settings.widgetLibrary.boardHeight.help" = "Drag the slider to resize the widget canvas; changes apply immediately while the island stays expanded.";
 "settings.widgetLibrary.save" = "Save settings";
 "settings.widgetLibrary.saved" = "Saved";
 

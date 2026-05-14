@@ -1,15 +1,18 @@
 /* Common */
 "app.name" = "Open Island";
 "app.name.oss" = "Open Island OSS";
+"expandedIsland.brandName" = "AhaKey";
 "app.description" = "macOS AI 编程代理伴侣";
 
 /* Settings - Tab Labels */
 "settings.tab.general" = "通用";
 "settings.tab.display" = "显示";
 "settings.tab.expandedIsland" = "展开岛";
+"settings.tab.virtualKeyboard" = "虚拟键盘";
 "settings.tab.widgetLibrary" = "组件库";
 "settings.tab.sound" = "声音";
 "settings.tab.shortcuts" = "快捷键";
+"settings.sidebar.advancedVirtualKeyboard" = "虚拟键盘";
 "settings.tab.lab" = "实验室";
 "settings.tab.about" = "关于";
 
@@ -18,6 +21,9 @@
 "settings.section.advanced" = "高级";
 
 /* Settings - General */
+"settings.general.deviceName.section" = "展开岛";
+"settings.general.deviceName" = "设备名称";
+"settings.general.deviceName.help" = "在无用量环形图时，显示在展开岛顶部第一栏。留空则显示 “AhaKey”。最多 32 个字符。";
 "settings.general.launchAtLogin" = "登录时打开";
 "settings.general.monitor" = "显示器";
 "settings.general.automatic" = "自动";
@@ -122,6 +128,7 @@
 
 /* Settings - Placeholder */
 "settings.shortcuts.comingSoon" = "快捷键设置即将推出。";
+"settings.shortcuts.sub.hotkeys" = "全局快捷键";
 "settings.lab.comingSoon" = "实验性功能即将推出。";
 
 /* Settings - About */
@@ -145,6 +152,7 @@
 
 /* Expanded island — widget board */
 "expandedIsland.mode.sessions" = "会话";
+"expandedIsland.mode.virtualKeyboard" = "虚拟键盘";
 "expandedIsland.mode.widgets" = "小组件";
 "expandedIsland.mode.pickerAccessibility" = "展开岛内容";
 "expandedIsland.widget.systemGauges" = "系统用量";
@@ -157,7 +165,7 @@
 "expandedIsland.stub.gpu" = "GPU";
 "expandedIsland.stub.mem" = "内存";
 "expandedIsland.stub.notebookTitle" = "笔记本";
-"expandedIsland.stub.notebookBody" = "欢迎使用 Open Island — 在这里记录笔记与片段。";
+"expandedIsland.stub.notebookBody" = "欢迎使用 AhaKey — 在这里记录笔记与片段。";
 "expandedIsland.stub.notebookFooter" = "1 条笔记";
 "expandedIsland.stub.clipboardTitle" = "剪贴板历史";
 "expandedIsland.stub.clipboardEmpty" = "历史记录为空";
@@ -168,10 +176,33 @@
 "settings.expandedIsland.layout" = "小组件布局";
 "settings.expandedIsland.resetLayout" = "恢复默认位置";
 
-"settings.widgetLibrary.intro" = "灵动岛会展开到小组件看板：每个组件左上角为减号，抖动效果接近 iOS 主屏幕编辑模式。拖拽时按 7×4 网格吸附，最小占位为 1 格。切换到其他设置分类后，岛回到静息态（仍可悬停展开）。";
+/* Virtual keyboard (expanded island + settings) */
+"virtualKeyboard.bufferHint" = "语音实时结果会出现在下方；向上滚动可回看更早的句子。点「拷贝」写入剪贴板；不会直接输入到其他应用。";
+"virtualKeyboard.voiceHistoryEmpty" = "暂无语音记录。";
+"virtualKeyboard.voiceListeningPlaceholder" = "正在聆听…";
+"virtualKeyboard.space" = "空格";
+"virtualKeyboard.copy" = "拷贝";
+"virtualKeyboard.clear" = "清空";
+"virtualKeyboard.copied" = "已拷贝到剪贴板。";
+"virtualKeyboard.openSettings" = "键盘设置";
+"virtualKeyboard.settings.section.behavior" = "行为";
+"virtualKeyboard.settings.sound" = "按键时播放提示音";
+"virtualKeyboard.settings.numberRow" = "显示数字行（1–0）";
+"virtualKeyboard.settings.footer" = "展开岛内的键盘只编辑本地缓冲区，并通过「拷贝」使用系统剪贴板。本版本不支持向当前前台应用注入按键。";
+
+"virtualKeyboard.quick.voice" = "语音代理";
+"virtualKeyboard.quick.device" = "设备";
+"virtualKeyboard.quick.approve" = "确认";
+"virtualKeyboard.quick.oled" = "显示";
+
+"settings.widgetLibrary.intro" = "在「组件库」时灵动岛会展开到小组件看板以便预览。下方滑块可实时调整看板高度。点「编辑」后组件进入摇晃并可拖拽改位置（7×4 网格吸附）；点「保存」后停止摇晃，左上角删除标记消失。";
+"settings.widgetLibrary.layoutEdit.section" = "组件布局";
+"settings.widgetLibrary.layoutEdit.help" = "编辑模式下可拖动组件；布局在拖动结束时会自动保存。保存后退出编辑态。";
+"settings.widgetLibrary.editLayout" = "编辑";
+"settings.widgetLibrary.saveLayout" = "保存";
 "settings.widgetLibrary.boardHeight" = "组件区域高度";
 "settings.widgetLibrary.boardHeightValue" = "看板高度（点）";
-"settings.widgetLibrary.boardHeight.help" = "拖动滑块后点击「保存设置」生效。若灵动岛已展开，面板高度会立即更新。";
+"settings.widgetLibrary.boardHeight.help" = "拖动滑块即可调整看板高度，会立即生效；处于「组件库」设置时灵动岛会保持展开以便预览。";
 "settings.widgetLibrary.save" = "保存设置";
 "settings.widgetLibrary.saved" = "已保存";
 

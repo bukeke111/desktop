@@ -172,7 +172,7 @@ struct ExpandedIslandWidgetBoardView: View {
         Group {
             switch kind {
             case .systemGauges:
-                SystemGaugesWidgetView(compact: size.width < 260, lang: lang)
+                SystemGaugesWidgetView(lang: lang)
             case .notebook:
                 NotebookStubWidgetView(lang: lang)
             case .binaryDots:
@@ -199,7 +199,7 @@ struct ExpandedIslandWidgetBoardView: View {
     }
 }
 
-/// Faint 7×4 inner cell outlines while arranging (aligned with 12pt gutters).
+/// Faint 7×4 inner cell outlines while arranging (aligned with widget-board gutters).
 private struct WidgetBoardGridOverlay: View {
     var body: some View {
         GeometryReader { geo in
@@ -257,35 +257,87 @@ private struct WidgetArrangeShell<Content: View>: View {
 // MARK: - Stub widgets (replace with real data sources later)
 
 private struct SystemGaugesWidgetView: View {
-    var compact: Bool
     var lang: LanguageManager
 
     var body: some View {
-        HStack(spacing: compact ? 10 : 18) {
-            gauge(label: lang.t("expandedIsland.stub.cpu"), value: 0.14, tint: Color(red: 0.35, green: 0.65, blue: 1))
-            gauge(label: lang.t("expandedIsland.stub.gpu"), value: 0.07, tint: Color(red: 0.65, green: 0.45, blue: 1))
-            gauge(label: lang.t("expandedIsland.stub.mem"), value: 0.65, tint: Color(red: 1, green: 0.55, blue: 0.35))
+        GeometryReader { geo in
+            let w = max(geo.size.width, 1)
+            let h = max(geo.size.height, 1)
+            // Reserve space for CPU/GPU/MEM labels under each ring so total height matches sibling tiles in the row.
+            let labelSpace: CGFloat = 11
+            let vGap: CGFloat = 3
+            let interGauge = max(4, min(10, w * 0.028))
+            let maxRingFromHeight = h - labelSpace - vGap
+            let maxRingFromWidth = (w - interGauge * 2) / 3
+            let ring = max(24, min(36, min(maxRingFromHeight, maxRingFromWidth)))
+            let stroke = max(2.5, min(4, ring * 0.09))
+            let pctSize = max(8, min(11, ring * 0.24))
+            let labelFont = max(8, min(10, ring * 0.22))
+
+            HStack(spacing: interGauge) {
+                gauge(
+                    label: lang.t("expandedIsland.stub.cpu"),
+                    value: 0.14,
+                    tint: Color(red: 0.35, green: 0.65, blue: 1),
+                    ring: ring,
+                    stroke: stroke,
+                    pctSize: pctSize,
+                    labelFont: labelFont,
+                    vGap: vGap
+                )
+                gauge(
+                    label: lang.t("expandedIsland.stub.gpu"),
+                    value: 0.07,
+                    tint: Color(red: 0.65, green: 0.45, blue: 1),
+                    ring: ring,
+                    stroke: stroke,
+                    pctSize: pctSize,
+                    labelFont: labelFont,
+                    vGap: vGap
+                )
+                gauge(
+                    label: lang.t("expandedIsland.stub.mem"),
+                    value: 0.65,
+                    tint: Color(red: 1, green: 0.55, blue: 0.35),
+                    ring: ring,
+                    stroke: stroke,
+                    pctSize: pctSize,
+                    labelFont: labelFont,
+                    vGap: vGap
+                )
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func gauge(label: String, value: Double, tint: Color) -> some View {
-        VStack(spacing: 6) {
+    private func gauge(
+        label: String,
+        value: Double,
+        tint: Color,
+        ring: CGFloat,
+        stroke: CGFloat,
+        pctSize: CGFloat,
+        labelFont: CGFloat,
+        vGap: CGFloat
+    ) -> some View {
+        VStack(spacing: vGap) {
             ZStack {
                 Circle()
-                    .stroke(tint.opacity(0.22), lineWidth: 5)
+                    .stroke(tint.opacity(0.22), lineWidth: stroke)
                 Circle()
                     .trim(from: 0, to: value)
-                    .stroke(tint, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .stroke(tint, style: StrokeStyle(lineWidth: stroke, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 Text("\(Int(value * 100))%")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .font(.system(size: pctSize, weight: .bold, design: .rounded))
                     .foregroundStyle(MacOSVibeBarDesignSystem.primaryTextColor)
             }
-            .frame(width: compact ? 44 : 52, height: compact ? 44 : 52)
+            .frame(width: ring, height: ring)
             Text(label)
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: labelFont, weight: .semibold))
                 .foregroundStyle(MacOSVibeBarDesignSystem.secondaryTextColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
         }
         .frame(maxWidth: .infinity)
     }
