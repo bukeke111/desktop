@@ -12,6 +12,10 @@ extension Notification.Name {
     static let openIslandSelectSetupTab = Notification.Name("openIslandSelectSetupTab")
     /// Posted to open Settings on the Virtual Keyboard tab (from the island keyboard).
     static let openIslandSelectVirtualKeyboardTab = Notification.Name("openIslandSelectVirtualKeyboardTab")
+    /// Posted to open Settings on the Voice Input tab (from expanded island voice UI).
+    static let openIslandSelectVoiceInputTab = Notification.Name("openIslandSelectVoiceInputTab")
+    /// Posted to open Settings on the Hardware tab (from the island keyboard canvas).
+    static let openIslandSelectHardwareTab = Notification.Name("openIslandSelectHardwareTab")
 }
 
 @MainActor
@@ -33,6 +37,7 @@ final class AppModel {
     private static let virtualKeyboardSoundEnabledKey = "virtualKeyboard.soundEnabled"
     private static let expandedWidgetPlacementsDefaultsKey = "appearance.island.expandedWidgetPlacements.v1"
     private static let expandedWidgetBoardMinHeightDefaultsKey = "appearance.island.expandedWidgetBoardMinHeightPts"
+    private static let closedIslandRightSlotDefaultsKey = "appearance.island.closedRightSlot"
 
     static let defaultStatusColors: [SessionPhase: String] = [
         .running: "#6E9FFF",
@@ -87,6 +92,7 @@ final class AppModel {
     let monitoring = ProcessMonitoringCoordinator()
     let codexAppServer = CodexAppServerCoordinator()
     let updateChecker = UpdateChecker()
+    let ahaKey = AhaKeyServices.shared
 
     var notchStatus: NotchStatus {
         get { overlay.notchStatus }
@@ -388,7 +394,7 @@ final class AppModel {
     }
 
     /// Body of the opened island when not forced into notification/session mode.
-    var expandedIslandContentMode: ExpandedIslandContentMode = .sessions {
+    var expandedIslandContentMode: ExpandedIslandContentMode = .virtualKeyboard {
         didSet {
             guard expandedIslandContentMode != oldValue else { return }
             UserDefaults.standard.set(expandedIslandContentMode.rawValue, forKey: Self.expandedIslandContentModeDefaultsKey)
@@ -454,9 +460,17 @@ final class AppModel {
         forcesExpandedSessionsBody ? .sessions : expandedIslandContentMode
     }
 
-    /// Segmented control in the opened island (hidden for notification surfaces).
+    /// Segmented control in the opened island (hidden — sessions/widgets live in Settings).
     var showsExpandedIslandBodyModeToggle: Bool {
-        !forcesExpandedSessionsBody && !settingsWidgetLibraryArrangeSessionActive
+        false
+    }
+
+    /// Right-side compact island slot while closed (settings preview + future runtime binding).
+    var closedIslandRightSlotDisplay: ClosedIslandRightSlotDisplay = .sessionCount {
+        didSet {
+            guard closedIslandRightSlotDisplay != oldValue else { return }
+            UserDefaults.standard.set(closedIslandRightSlotDisplay.rawValue, forKey: Self.closedIslandRightSlotDefaultsKey)
+        }
     }
 
     /// True while Settings →「组件库」is selected: island opens on the widget board for preview / height tweaks.
@@ -474,6 +488,7 @@ final class AppModel {
     /// When the Shortcuts tab is selected, `isVirtualKeyboardSettingsVisible` is true only on the Virtual Keyboard sub-pane.
     func syncSettingsSidebarWithIsland(
         selectedTab: SettingsTab?,
+        dynamicIslandRoute: DynamicIslandSettingsRoute = .resting,
         isVirtualKeyboardSettingsVisible: Bool = false,
         isClosingSettingsWindow: Bool = false
     ) {
@@ -494,7 +509,7 @@ final class AppModel {
             return
         }
 
-        if selectedTab != .widgetLibrary {
+        if selectedTab != .widgetLibrary, dynamicIslandRoute != .widgetLibrary {
             settingsWidgetLibraryBoardEditingActive = false
         }
 
@@ -505,9 +520,22 @@ final class AppModel {
             if notchStatus == .closed {
                 notchOpen(reason: .click, surface: .sessionList())
             }
-        case .shortcuts:
+        case .dynamicIsland:
+            if dynamicIslandRoute == .widgetLibrary {
+                settingsWidgetLibraryArrangeSessionActive = true
+                expandedIslandContentMode = .widgets
+                if notchStatus == .closed {
+                    notchOpen(reason: .click, surface: .sessionList())
+                }
+            } else {
+                settingsWidgetLibraryArrangeSessionActive = false
+                if wasLibrary, notchStatus != .closed, !islandSurface.isNotificationCard {
+                    notchClose()
+                }
+            }
+        case .shortcuts, .voiceInput:
             settingsWidgetLibraryArrangeSessionActive = false
-            if isVirtualKeyboardSettingsVisible {
+            if selectedTab == .voiceInput || isVirtualKeyboardSettingsVisible {
                 expandedIslandContentMode = .virtualKeyboard
             }
             if wasLibrary, notchStatus != .closed, !islandSurface.isNotificationCard {
@@ -778,7 +806,11 @@ final class AppModel {
 
         expandedIslandContentMode = ExpandedIslandContentMode(
             rawValue: UserDefaults.standard.string(forKey: Self.expandedIslandContentModeDefaultsKey) ?? ""
-        ) ?? .sessions
+        ) ?? .virtualKeyboard
+
+        closedIslandRightSlotDisplay = ClosedIslandRightSlotDisplay(
+            rawValue: UserDefaults.standard.string(forKey: Self.closedIslandRightSlotDefaultsKey) ?? ""
+        ) ?? .sessionCount
 
         if let savedName = UserDefaults.standard.string(forKey: Self.expandedIslandDeviceNameKey) {
             expandedIslandDeviceName = Self.normalizeExpandedIslandDeviceName(savedName)
@@ -1035,6 +1067,8 @@ final class AppModel {
             return
         }
         hasStarted = true
+        ahaKey.attach(appModel: self)
+        ahaKey.startIfNeeded()
 
         if loadRuntimeState {
             isResolvingInitialLiveSessions = true
@@ -1299,7 +1333,7 @@ final class AppModel {
             // the `CommandGroup(.appSettings)` button that opens the window.
             NSApp.sendAction(NSSelectorFromString("showSettingsWindow:"), to: nil, from: nil)
         }
-        if let window = NSApp.windows.first(where: { $0.title == "Open Island Settings" }) {
+        if let window = NSApp.windows.first(where: { $0.title == "AhaKey" || $0.title == "Open Island Settings" }) {
             window.orderFrontRegardless()
             window.makeKey()
         }

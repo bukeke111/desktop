@@ -2,95 +2,91 @@ import SwiftUI
 import AppKit
 import OpenIslandCore
 
+// MARK: - Dynamic island settings routes
+
+enum DynamicIslandSettingsRoute: String, Hashable, CaseIterable, Identifiable {
+    case resting
+    case widgetLibrary
+    case sessionPreview
+    case display
+    case sound
+
+    var id: String { rawValue }
+}
+
 // MARK: - Settings tabs
 
-enum SettingsTab: String, CaseIterable, Identifiable {
+enum SettingsTab: String, Identifiable, Hashable {
+    case dynamicIsland
+    case hardware
+    case voiceInput
+
+    // Overflow (top-bar gear) & legacy routes
     case general
+    case appearance
+    case advanced
+    case widgetLibrary
+
+    // Sub-pages (deep links / advanced overflow)
     case setup
     case display
     case expandedIsland
     case sound
-    case appearance
     case watch
-    case widgetLibrary
     case shortcuts
     case lab
     case about
 
     var id: String { rawValue }
 
-    func label(_ lang: LanguageManager) -> String {
+    static let sidebarOrder: [SettingsTab] = [
+        .dynamicIsland, .hardware, .voiceInput,
+    ]
+
+    static func isPrimarySidebarTab(_ tab: SettingsTab) -> Bool {
+        sidebarOrder.contains(tab)
+    }
+
+    var icon: String {
         switch self {
-        case .general:    lang.t("settings.tab.general")
-        case .setup:      lang.t("settings.tab.setup")
-        case .appearance: lang.t("settings.tab.appearance")
-        case .display:    lang.t("settings.tab.display")
-        case .expandedIsland: lang.t("settings.tab.expandedIsland")
-        case .sound:      lang.t("settings.tab.sound")
-        case .watch:      "Watch"
-        case .widgetLibrary: lang.t("settings.tab.widgetLibrary")
-        case .shortcuts:  lang.t("settings.sidebar.advancedVirtualKeyboard")
-        case .lab:        lang.t("settings.tab.lab")
-        case .about:      lang.t("settings.tab.about")
+        case .dynamicIsland: "sparkles.rectangle.stack"
+        case .hardware: "keyboard"
+        case .voiceInput: "mic.fill"
+        case .general: "slider.horizontal.3"
+        case .appearance: "paintpalette"
+        case .advanced: "bolt.fill"
+        case .widgetLibrary: "square.stack.3d.up.fill"
+        case .setup: "arrow.down.circle.fill"
+        case .display: "textformat.size"
+        case .expandedIsland: "square.grid.2x2"
+        case .sound: "speaker.wave.2.fill"
+        case .watch: "applewatch"
+        case .shortcuts: "keyboard.fill"
+        case .lab: "flask.fill"
+        case .about: "info.circle.fill"
+        }
+    }
+}
+
+extension DynamicIslandSettingsRoute {
+    var titleKey: String {
+        switch self {
+        case .resting: "ahakey.settings.island.resting"
+        case .widgetLibrary: "ahakey.settings.island.widgetLibrary"
+        case .sessionPreview: "ahakey.settings.island.sessionPreview"
+        case .display: "settings.tab.display"
+        case .sound: "settings.tab.sound"
         }
     }
 
     var icon: String {
         switch self {
-        case .general:    "gearshape.fill"
-        case .setup:      "arrow.down.circle.fill"
-        case .appearance: "paintbrush.fill"
-        case .display:    "textformat.size"
-        case .expandedIsland: "square.grid.2x2"
-        case .sound:      "speaker.wave.2.fill"
-        case .watch:      "applewatch"
+        case .resting: "moon.zzz.fill"
         case .widgetLibrary: "square.stack.3d.up.fill"
-        case .shortcuts:  "keyboard.fill"
-        case .lab:        "flask.fill"
-        case .about:      "info.circle.fill"
+        case .sessionPreview: "list.bullet.rectangle"
+        case .display: "textformat.size"
+        case .sound: "speaker.wave.2.fill"
         }
-    }
-
-    var iconColor: Color {
-        switch self {
-        case .general:    .gray
-        case .setup:      .orange
-        case .appearance: .purple
-        case .display:    .blue
-        case .expandedIsland: .teal
-        case .sound:      .green
-        case .watch:      .cyan
-        case .widgetLibrary: .orange
-        case .shortcuts:  .gray
-        case .lab:        .pink
-        case .about:      .blue
-        }
-    }
-
-    var section: SettingsSection {
-        switch self {
-        case .general, .setup, .display, .sound, .appearance, .watch, .expandedIsland: .system
-        case .widgetLibrary, .shortcuts, .lab:                      .advanced
-        case .about:                                                .app
-        }
-    }
-}
-
-enum SettingsSection: String, CaseIterable {
-    case system
-    case advanced
-    case app
-
-    func header(_ lang: LanguageManager) -> String {
-        switch self {
-        case .system:   lang.t("settings.section.system")
-        case .advanced: lang.t("settings.section.advanced")
-        case .app:      "Open Island"
-        }
-    }
-
-    var tabs: [SettingsTab] {
-        SettingsTab.allCases.filter { $0.section == self }
     }
 }
 
@@ -107,204 +103,410 @@ enum ShortcutsSettingsRoute: String, CaseIterable, Identifiable, Hashable {
 
 struct SettingsView: View {
     var model: AppModel
-    @State private var selectedTab: SettingsTab = .general
-    @State private var shortcutsRoute: ShortcutsSettingsRoute = .general
+    @State private var selectedTab: SettingsTab = .dynamicIsland
+    @State private var dynamicIslandRoute: DynamicIslandSettingsRoute = .resting
+    @State private var voiceShowsAdvanced = false
+    @State private var overflowTab: SettingsTab?
+    @State private var advancedSubpage: SettingsTab?
+    @State private var shortcutsRoute: ShortcutsSettingsRoute = .virtualKeyboard
 
     private var lang: LanguageManager { model.lang }
+    private var brandName: String { lang.t("expandedIsland.brandName") }
+
+    private var activeDetailTab: SettingsTab {
+        overflowTab ?? selectedTab
+    }
 
     private var isVirtualKeyboardSettingsVisible: Bool {
-        selectedTab == .shortcuts && shortcutsRoute == .virtualKeyboard
+        activeDetailTab == .voiceInput
+            || (activeDetailTab == .shortcuts && shortcutsRoute == .virtualKeyboard)
+    }
+
+    private var islandSyncTab: SettingsTab? {
+        if let overflow = overflowTab { return overflow }
+        if SettingsTab.isPrimarySidebarTab(selectedTab) {
+            if selectedTab == .dynamicIsland, dynamicIslandRoute == .widgetLibrary {
+                return .widgetLibrary
+            }
+            return selectedTab
+        }
+        return advancedSubpage ?? selectedTab
+    }
+
+    private var openGeneralFromGear: () -> Void {
+        { overflowTab = .general }
     }
 
     var body: some View {
-        NavigationSplitView {
-            sidebar
-                .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 240)
+        AhakeySettingsRootChrome {
+            AhakeySettingsFlatSidebar(
+                selection: $selectedTab,
+                proTitle: lang.t("ahakey.settings.proUnlock"),
+                lang: lang
+            )
         } detail: {
-            detailView
-        }
-        .frame(minWidth: 680, idealWidth: 780, minHeight: 480, idealHeight: 560)
-        .preferredColorScheme(.dark)
-        .onAppear {
-            model.syncSettingsSidebarWithIsland(
-                selectedTab: selectedTab,
-                isVirtualKeyboardSettingsVisible: isVirtualKeyboardSettingsVisible
-            )
-        }
-        .onChange(of: selectedTab) { _, newTab in
-            model.syncSettingsSidebarWithIsland(
-                selectedTab: newTab,
-                isVirtualKeyboardSettingsVisible: newTab == .shortcuts && shortcutsRoute == .virtualKeyboard
-            )
-            if newTab != .shortcuts {
-                shortcutsRoute = .general
-            }
-        }
-        .onChange(of: shortcutsRoute) { _, _ in
-            guard selectedTab == .shortcuts else { return }
-            model.syncSettingsSidebarWithIsland(
-                selectedTab: .shortcuts,
-                isVirtualKeyboardSettingsVisible: shortcutsRoute == .virtualKeyboard
-            )
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .openIslandSelectSetupTab)) { _ in
-            selectedTab = .setup
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .openIslandSelectVirtualKeyboardTab)) { _ in
-            shortcutsRoute = .virtualKeyboard
-            selectedTab = .shortcuts
-            model.syncSettingsSidebarWithIsland(
-                selectedTab: .shortcuts,
-                isVirtualKeyboardSettingsVisible: true
-            )
-        }
-    }
+            ZStack(alignment: .topTrailing) {
+                detailView
 
-    // MARK: Sidebar
-
-    @ViewBuilder
-    private var sidebar: some View {
-        List(selection: $selectedTab) {
-            ForEach(SettingsSection.allCases, id: \.self) { section in
-                Section(section.header(lang)) {
-                    ForEach(section.tabs) { tab in
-                        Label {
-                            Text(tab.label(lang))
-                        } icon: {
-                            Image(systemName: tab.icon)
-                                .foregroundStyle(tab.iconColor)
-                        }
-                        .tag(tab)
+                if model.updateChecker.hasUpdate, let version = model.updateChecker.latestVersion {
+                    UpdateBanner(version: version, lang: lang) {
+                        model.updateChecker.checkForUpdates()
                     }
+                    .padding(.top, 56)
+                    .padding(.trailing, 20)
                 }
             }
         }
-        .listStyle(.sidebar)
+        .frame(minWidth: 900, idealWidth: 1180, minHeight: 560, idealHeight: 680)
+        .preferredColorScheme(.dark)
+        .onAppear { syncIsland() }
+        .onChange(of: selectedTab) { _, newTab in
+            if SettingsTab.isPrimarySidebarTab(newTab) {
+                overflowTab = nil
+                advancedSubpage = nil
+                if newTab != .dynamicIsland {
+                    dynamicIslandRoute = .resting
+                }
+                if newTab != .voiceInput {
+                    voiceShowsAdvanced = false
+                }
+            }
+            syncIsland()
+        }
+        .onChange(of: dynamicIslandRoute) { _, _ in syncIsland() }
+        .onChange(of: overflowTab) { _, _ in syncIsland() }
+        .onChange(of: advancedSubpage) { _, _ in syncIsland() }
+        .onChange(of: shortcutsRoute) { _, _ in syncIsland() }
+        .onReceive(NotificationCenter.default.publisher(for: .openIslandSelectSetupTab)) { _ in
+            selectedTab = .dynamicIsland
+            dynamicIslandRoute = .resting
+            overflowTab = .advanced
+            advancedSubpage = .setup
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .openIslandSelectVirtualKeyboardTab)) { _ in
+            overflowTab = nil
+            selectedTab = .voiceInput
+            voiceShowsAdvanced = false
+            shortcutsRoute = .virtualKeyboard
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .openIslandSelectVoiceInputTab)) { _ in
+            overflowTab = nil
+            selectedTab = .voiceInput
+            voiceShowsAdvanced = false
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .openIslandSelectHardwareTab)) { _ in
+            overflowTab = nil
+            selectedTab = .hardware
+        }
     }
 
-    // MARK: Detail
+    private func syncIsland() {
+        model.syncSettingsSidebarWithIsland(
+            selectedTab: islandSyncTab,
+            dynamicIslandRoute: selectedTab == .dynamicIsland ? dynamicIslandRoute : .resting,
+            isVirtualKeyboardSettingsVisible: isVirtualKeyboardSettingsVisible
+        )
+    }
 
     @ViewBuilder
     private var detailView: some View {
-        ZStack(alignment: .topTrailing) {
-            switch selectedTab {
+        let tab = activeDetailTab
+        Group {
+            switch tab {
+            case .dynamicIsland:
+                AhakeyDynamicIslandSettingsPane(
+                    model: model,
+                    brandName: brandName,
+                    onSettingsTap: openGeneralFromGear,
+                    route: $dynamicIslandRoute
+                )
+            case .hardware:
+                HardwareStudioHost(bleManager: model.ahaKey.bleManager)
+            case .voiceInput:
+                VoiceInputWorkspacePane(
+                    model: model,
+                    brandName: brandName,
+                    onSettingsTap: openGeneralFromGear,
+                    showsAdvanced: $voiceShowsAdvanced
+                )
             case .general:
-                GeneralSettingsPane(model: model)
-            case .setup:
-                SetupSettingsPane(model: model)
+                AhakeyGeneralSettingsPane(model: model, brandName: brandName, onSettingsTap: openGeneralFromGear)
             case .appearance:
-                AppearanceSettingsPane(model: model)
-            case .display:
-                DisplaySettingsPane(model: model)
-            case .expandedIsland:
-                ExpandedIslandSettingsPane(model: model)
-            case .shortcuts:
-                ShortcutsSettingsPane(model: model, selection: $shortcutsRoute)
-            case .sound:
-                SoundSettingsPane(model: model)
-            case .watch:
-                WatchSettingsPane(model: model)
+                AhakeyWrappedSettingsPane(
+                    title: lang.t("ahakey.settings.sidebar.appearance"),
+                    brandName: brandName,
+                    onSettingsTap: openGeneralFromGear
+                ) {
+                    AppearanceSettingsPane(model: model)
+                }
+            case .advanced:
+                if let sub = advancedSubpage {
+                    AhakeyWrappedSettingsPane(
+                        title: sub.sidebarLabel(lang),
+                        brandName: brandName,
+                        onSettingsTap: openGeneralFromGear
+                    ) {
+                        advancedSubpageContent(sub)
+                    }
+                } else {
+                    AhakeyAdvancedHubPane(model: model, brandName: brandName, onSettingsTap: openGeneralFromGear) {
+                        advancedSubpage = $0
+                    }
+                }
             case .widgetLibrary:
-                WidgetLibrarySettingsPane(model: model)
-            case .lab:
-                PlaceholderSettingsPane(model: model, titleKey: "settings.tab.lab", subtitleKey: "settings.lab.comingSoon")
-            case .about:
-                AboutSettingsPane(model: model)
+                AhakeyWrappedSettingsPane(
+                    title: lang.t("ahakey.settings.island.widgetLibrary"),
+                    brandName: brandName,
+                    onSettingsTap: openGeneralFromGear
+                ) {
+                    WidgetLibrarySettingsPane(model: model)
+                }
+            case .setup, .display, .expandedIsland, .sound, .watch, .shortcuts, .lab, .about:
+                AhakeyWrappedSettingsPane(
+                    title: tab.sidebarLabel(lang),
+                    brandName: brandName,
+                    onSettingsTap: openGeneralFromGear
+                ) {
+                    advancedSubpageContent(tab)
+                }
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            if overflowTab != nil {
+                settingsBackButton { overflowTab = nil }
+            } else if selectedTab == .advanced, advancedSubpage != nil {
+                settingsBackButton { advancedSubpage = nil }
+            }
+        }
+    }
+
+    private func settingsBackButton(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(lang.t("ahakey.settings.back"), systemImage: "chevron.left")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(AhakeySettingsTheme.secondaryText)
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, AhakeySettingsTheme.contentPadding)
+        .padding(.top, 72)
+    }
+
+    @ViewBuilder
+    private func advancedSubpageContent(_ tab: SettingsTab) -> some View {
+        switch tab {
+        case .setup:
+            SetupSettingsPane(model: model)
+        case .display:
+            DisplaySettingsPane(model: model)
+        case .expandedIsland:
+            ExpandedIslandSettingsPane(model: model)
+        case .sound:
+            SoundSettingsPane(model: model)
+        case .watch:
+            WatchSettingsPane(model: model)
+        case .shortcuts:
+            ShortcutsSettingsPane(model: model, selection: $shortcutsRoute)
+        case .lab:
+            PlaceholderSettingsPane(model: model, titleKey: "settings.tab.lab", subtitleKey: "settings.lab.comingSoon")
+        case .about:
+            AboutSettingsPane(model: model)
+        default:
+            EmptyView()
+        }
+    }
+}
+
+// MARK: - General (overflow · gear)
+
+struct AhakeyGeneralSettingsPane: View {
+    @Bindable var model: AppModel
+    let brandName: String
+    var onSettingsTap: (() -> Void)? = nil
+
+    private var lang: LanguageManager { model.lang }
+
+    private var languageLabel: String {
+        switch lang.language {
+        case .system: lang.t("settings.general.languageSystem")
+        case .en: lang.t("settings.general.languageEnglish")
+        case .zhHans: lang.t("settings.general.languageChinese")
+        case .zhHant: lang.t("settings.general.languageTraditionalChinese")
+        }
+    }
+
+    var body: some View {
+        AhakeySettingsDetailScaffold(
+            title: lang.t("ahakey.settings.sidebar.general"),
+            brandName: brandName,
+            onSettingsTap: onSettingsTap
+        ) {
+            AhakeySettingsCard(sectionTitle: lang.t("ahakey.settings.general.startupSection")) {
+                AhakeySettingsToggleRow(
+                    title: lang.t("ahakey.settings.launchAtLogin"),
+                    subtitle: lang.t("ahakey.settings.launchAtLogin.help"),
+                    isOn: Binding(
+                        get: { model.launchAtLoginEnabled },
+                        set: { model.launchAtLoginEnabled = $0 }
+                    )
+                )
+                AhakeySettingsCardDivider()
+                AhakeySettingsToggleRow(
+                    title: lang.t("ahakey.settings.menuBarPersist"),
+                    subtitle: lang.t("ahakey.settings.menuBarPersist.help"),
+                    isOn: Binding(
+                        get: { !model.showDockIcon },
+                        set: { model.showDockIcon = !$0 }
+                    )
+                )
             }
 
-            if model.updateChecker.hasUpdate, let version = model.updateChecker.latestVersion {
-                UpdateBanner(version: version, lang: lang) {
-                    model.updateChecker.checkForUpdates()
+            AhakeySettingsCard(sectionTitle: lang.t("ahakey.settings.localeSection")) {
+                AhakeySettingsMenuPickerRow(
+                    title: lang.t("ahakey.settings.interfaceLanguage"),
+                    subtitle: lang.t("ahakey.settings.interfaceLanguage.help")
+                ) {
+                    Menu {
+                        Button(lang.t("settings.general.languageSystem")) {
+                            lang.language = .system
+                        }
+                        Button(lang.t("settings.general.languageEnglish")) {
+                            lang.language = .en
+                        }
+                        Button(lang.t("settings.general.languageChinese")) {
+                            lang.language = .zhHans
+                        }
+                        Button(lang.t("settings.general.languageTraditionalChinese")) {
+                            lang.language = .zhHant
+                        }
+                    } label: {
+                        AhakeySettingsPickerButton(title: languageLabel)
+                    }
+                    .menuStyle(.borderlessButton)
                 }
-                .padding(.top, 8)
-                .padding(.trailing, 16)
             }
         }
     }
 }
 
-// MARK: - General
+// MARK: - Advanced hub
 
-struct GeneralSettingsPane: View {
+struct AhakeyAdvancedHubPane: View {
+    var model: AppModel
+    let brandName: String
+    var onSettingsTap: (() -> Void)? = nil
+    var onSelect: (SettingsTab) -> Void
+
+    private var lang: LanguageManager { model.lang }
+
+    private let links: [SettingsTab] = [
+        .setup, .display, .expandedIsland, .sound, .watch, .shortcuts, .lab, .about,
+    ]
+
+    var body: some View {
+        AhakeySettingsDetailScaffold(
+            title: lang.t("ahakey.settings.sidebar.advanced"),
+            brandName: brandName,
+            onSettingsTap: onSettingsTap
+        ) {
+            AhakeySettingsCard(sectionTitle: lang.t("ahakey.settings.advanced.moreSection")) {
+                ForEach(Array(links.enumerated()), id: \.element.id) { index, tab in
+                    if index > 0 { AhakeySettingsCardDivider() }
+                    Button {
+                        onSelect(tab)
+                    } label: {
+                        HStack {
+                            Image(systemName: tab.icon)
+                                .font(.system(size: 14))
+                                .foregroundStyle(AhakeySettingsTheme.secondaryText)
+                                .frame(width: 22)
+                            Text(tab.label(lang))
+                                .font(AhakeySettingsTheme.rowTitleFont)
+                                .foregroundStyle(AhakeySettingsTheme.primaryText)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(AhakeySettingsTheme.tertiaryText)
+                        }
+                        .padding(.horizontal, AhakeySettingsTheme.rowPaddingH)
+                        .padding(.vertical, 12)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Hardware
+
+struct AhakeyHardwareSettingsPane: View {
     @Bindable var model: AppModel
+    let brandName: String
+    var onSettingsTap: (() -> Void)? = nil
 
     private var lang: LanguageManager { model.lang }
 
     var body: some View {
-        Form {
-            Section {
-                HStack(alignment: .center, spacing: 14) {
-                    Text(lang.t("settings.general.deviceName"))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: true, vertical: false)
-                    Spacer(minLength: 8)
-                    TextField(
-                        "",
-                        text: $model.expandedIslandDeviceName,
-                        prompt: Text(lang.t("expandedIsland.brandName"))
-                    )
-                    .textFieldStyle(.roundedBorder)
-                    .multilineTextAlignment(.trailing)
-                    .frame(minWidth: 120, maxWidth: .infinity, alignment: .trailing)
-                }
-            } header: {
-                Text(lang.t("settings.general.deviceName.section"))
-            } footer: {
-                Text(lang.t("settings.general.deviceName.help"))
-            }
-
-            Section(lang.t("settings.section.system")) {
-                Toggle(lang.t("settings.general.launchAtLogin"), isOn: Binding(
-                    get: { model.launchAtLoginEnabled },
-                    set: { model.launchAtLoginEnabled = $0 }
-                ))
-
-                Picker(lang.t("settings.general.monitor"), selection: Binding(
-                    get: { model.overlayDisplaySelectionID },
-                    set: { model.overlayDisplaySelectionID = $0 }
-                )) {
-                    Text(lang.t("settings.general.automatic")).tag(OverlayDisplayOption.automaticID)
-                    ForEach(model.overlayDisplayOptions) { option in
-                        Text(option.title).tag(option.id)
+        AhakeySettingsDetailScaffold(
+            title: lang.t("ahakey.settings.sidebar.hardware"),
+            brandName: brandName,
+            onSettingsTap: onSettingsTap
+        ) {
+            AhakeySettingsCard(sectionTitle: lang.t("settings.general.deviceName.section")) {
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(lang.t("settings.general.deviceName"))
+                            .font(AhakeySettingsTheme.rowTitleFont)
+                            .foregroundStyle(AhakeySettingsTheme.primaryText)
+                        Text(lang.t("settings.general.deviceName.help"))
+                            .font(AhakeySettingsTheme.rowSubtitleFont)
+                            .foregroundStyle(AhakeySettingsTheme.secondaryText)
                     }
+                    Spacer(minLength: 8)
+                    TextField("", text: $model.expandedIslandDeviceName, prompt: Text(lang.t("expandedIsland.brandName")))
+                        .textFieldStyle(.plain)
+                        .multilineTextAlignment(.trailing)
+                        .font(.system(size: 13))
+                        .foregroundStyle(AhakeySettingsTheme.primaryText)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(AhakeySettingsTheme.controlFill)
+                        )
+                        .frame(minWidth: 120, maxWidth: 200)
                 }
+                .padding(.horizontal, AhakeySettingsTheme.rowPaddingH)
+                .padding(.vertical, AhakeySettingsTheme.rowPaddingV)
             }
 
-            Section(lang.t("settings.general.language")) {
-                Picker(lang.t("settings.general.language"), selection: Binding(
-                    get: { lang.language },
-                    set: { lang.language = $0 }
-                )) {
-                    Text(lang.t("settings.general.languageSystem")).tag(LanguageManager.AppLanguage.system)
-                    Text(lang.t("settings.general.languageEnglish")).tag(LanguageManager.AppLanguage.en)
-                    Text(lang.t("settings.general.languageChinese")).tag(LanguageManager.AppLanguage.zhHans)
-                    Text(lang.t("settings.general.languageTraditionalChinese")).tag(LanguageManager.AppLanguage.zhHant)
-                }
+            AhakeySettingsCard(sectionTitle: lang.t("ahakey.settings.hardware.deviceSection")) {
+                AhakeySettingsToggleRow(
+                    title: lang.t("ahakey.settings.hardware.ble"),
+                    subtitle: lang.t("ahakey.settings.hardware.ble.help"),
+                    isOn: .constant(false)
+                )
+                .disabled(true)
             }
-
-            Section(lang.t("settings.general.behavior")) {
-                Toggle(lang.t("settings.general.autoCollapse"), isOn: .constant(true))
-                Toggle(lang.t("settings.general.showDockIcon"), isOn: Binding(
-                    get: { model.showDockIcon },
-                    set: { model.showDockIcon = $0 }
-                ))
-                Toggle(lang.t("settings.general.hapticFeedback"), isOn: Binding(
-                    get: { model.hapticFeedbackEnabled },
-                    set: { model.hapticFeedbackEnabled = $0 }
-                ))
-                Toggle(lang.t("settings.general.completionReply"), isOn: Binding(
-                    get: { model.completionReplyEnabled },
-                    set: { model.completionReplyEnabled = $0 }
-                ))
-                Toggle(lang.t("settings.general.suppressFrontmostNotifications"), isOn: Binding(
-                    get: { model.suppressFrontmostNotifications },
-                    set: { model.suppressFrontmostNotifications = $0 }
-                ))
-            }
-
         }
-        .formStyle(.grouped)
-        .navigationTitle(lang.t("settings.tab.general"))
+    }
+}
+
+// MARK: - Wrapped legacy Form
+
+struct AhakeyWrappedSettingsPane<Content: View>: View {
+    let title: String
+    let brandName: String
+    var onSettingsTap: (() -> Void)? = nil
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        AhakeySettingsDetailScaffold(title: title, brandName: brandName, onSettingsTap: onSettingsTap) {
+            content()
+                .scrollContentBackground(.hidden)
+                .formStyle(.grouped)
+                .background(Color.clear)
+        }
     }
 }
 

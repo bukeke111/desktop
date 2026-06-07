@@ -8,55 +8,63 @@ private struct VirtualKeyboardBodyHeightKey: PreferenceKey {
     }
 }
 
-/// Soft keyboard in the expanded island: **Copy** sends text to the pasteboard (does not inject keys into other apps).
-/// The transcript area shows finalized voice lines plus the live partial while `closedIslandVoiceInputPhase == .listening`.
+/// VibeBar expanded body: 1:1 AhaKey hardware canvas used as a live virtual keyboard mapping surface.
 struct ExpandedIslandVirtualKeyboardView: View {
     @Bindable var model: AppModel
+    @ObservedObject private var bleManager = AhaKeyServices.shared.bleManager
+    @ObservedObject private var voiceRelay = VoiceRelayService.shared
+    @ObservedObject private var nativeSpeech = NativeSpeechTranscriptionService.shared
+
+    @State private var studioDraft: AhaKeyStudioDraft = AhaKeyStudioStore.load() ?? .default
 
     private var lang: LanguageManager { model.lang }
 
-    private static let liveScrollBottomID = "vk-voice-live-anchor"
-    private static let voiceScrollMaxHeight: CGFloat = 168
+    private var activeMode: AhaKeyModeSlot {
+        AhaKeyModeSlot(rawValue: bleManager.workMode) ?? .mode0
+    }
+
+    private var modeDraft: AhaKeyModeDraft {
+        studioDraft.draft(for: activeMode)
+    }
+
+    private var highlightedPart: AhaKeyStudioPart {
+        if isListening {
+            return AhaKeyKeyRole.voice.part
+        }
+        return .key1
+    }
+
+    private var isListening: Bool {
+        nativeSpeech.isRecording
+            || voiceRelay.isListening
+            || model.closedIslandVoiceInputPhase == .listening
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: IslandChromeMetrics.expandedIslandComponentSpacing) {
-            voiceTranscriptScroll
+            AhaKeyKeyboardCanvasView(
+                modeDraft: modeDraft,
+                selectedPart: highlightedPart,
+                lightBarPreview: .aiRunning,
+                switchTitle: bleManager.switchState == 0 ? "Auto" : "Manual",
+                dirtyParts: [],
+                deviceGeneration: .gen2,
+                magneticModuleState: bleManager.magneticModuleState,
+                oceanLightConfig: bleManager.oceanLightConfig,
+                workMode: bleManager.workMode,
+                onSelect: handleCanvasPartSelect,
+                onModeSwitch: openHardwareSettings,
+                onKeySimulate: handleVirtualKeyPress,
+                liveLightMode: liveCanvasLightMode,
+                liveIDEStateValue: bleManager.liveIDEStateValue,
+                switchState: bleManager.switchState,
+                appearance: .vibeBarEmbedded
+            )
+            .aspectRatio(KeyboardCanvasAppearance.vibeBarEmbedded.layout.aspectRatio, contentMode: .fit)
+            .frame(maxWidth: .infinity)
 
-            Text(lang.t("virtualKeyboard.bufferHint"))
-                .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.38))
-
-            quickPadRow
-
-            HStack(spacing: 10) {
-                Button(lang.t("virtualKeyboard.copy")) {
-                    let pb = NSPasteboard.general
-                    pb.clearContents()
-                    pb.setString(combinedTranscriptForCopy, forType: .string)
-                    model.lastActionMessage = lang.t("virtualKeyboard.copied")
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-                .disabled(combinedTranscriptForCopy.isEmpty)
-
-                Button(lang.t("virtualKeyboard.clear")) {
-                    model.clearVirtualKeyboardVoiceTranscripts()
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .disabled(model.voiceInputHistory.isEmpty && model.voiceInputLiveTranscript.isEmpty)
-
-                Spacer(minLength: 0)
-
-                Button {
-                    model.showSettings()
-                    NotificationCenter.default.post(name: .openIslandSelectVirtualKeyboardTab, object: nil)
-                } label: {
-                    Label(lang.t("virtualKeyboard.openSettings"), systemImage: "gearshape")
-                        .font(.system(size: 11, weight: .medium))
-                }
-                .buttonStyle(.borderless)
-                .foregroundStyle(.white.opacity(0.45))
+            if !combinedTranscriptForCopy.isEmpty {
+                transcriptFooter
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -72,6 +80,15 @@ struct ExpandedIslandVirtualKeyboardView: View {
                 }
             }
         }
+        .onAppear {
+            studioDraft = AhaKeyStudioStore.load() ?? .default
+            voiceRelay.updateRoutes(from: studioDraft)
+        }
+    }
+
+    private var liveCanvasLightMode: Int? {
+        guard bleManager.isConnected, activeMode.rawValue == bleManager.workMode else { return nil }
+        return bleManager.lightMode
     }
 
     private var combinedTranscriptForCopy: String {
@@ -83,172 +100,118 @@ struct ExpandedIslandVirtualKeyboardView: View {
         return parts.joined(separator: "\n\n")
     }
 
-    private var voiceTranscriptScroll: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.vertical) {
-                LazyVStack(alignment: .leading, spacing: 10) {
-                    if model.voiceInputHistory.isEmpty,
-                       model.voiceInputLiveTranscript.isEmpty,
-                       model.closedIslandVoiceInputPhase != .listening {
-                        Text(lang.t("virtualKeyboard.voiceHistoryEmpty"))
-                            .font(.system(size: 12))
-                            .foregroundStyle(.white.opacity(0.32))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.vertical, 6)
-                    }
+    private var transcriptFooter: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(combinedTranscriptForCopy)
+                .font(.system(size: 12))
+                .foregroundStyle(.white.opacity(0.82))
+                .lineLimit(3)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-                    ForEach(model.voiceInputHistory) { entry in
-                        voiceHistoryRow(entry)
-                    }
-
-                    if model.closedIslandVoiceInputPhase == .listening || !model.voiceInputLiveTranscript.isEmpty {
-                        liveTranscriptBlock
-                    }
-
-                    Color.clear
-                        .frame(height: 1)
-                        .id(Self.liveScrollBottomID)
+            HStack(spacing: 10) {
+                Button(lang.t("virtualKeyboard.copy")) {
+                    let pb = NSPasteboard.general
+                    pb.clearContents()
+                    pb.setString(combinedTranscriptForCopy, forType: .string)
+                    model.lastActionMessage = lang.t("virtualKeyboard.copied")
                 }
-                .padding(10)
-            }
-            .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize)
-            .frame(minHeight: 56, maxHeight: Self.voiceScrollMaxHeight)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.white.opacity(0.06))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
-                    )
-            )
-            .onChange(of: model.voiceInputHistory.count) { _, _ in
-                scrollVoiceListToBottom(proxy: proxy)
-            }
-            .onChange(of: model.voiceInputLiveTranscript) { _, _ in
-                scrollVoiceListToBottom(proxy: proxy)
-            }
-            .onChange(of: model.closedIslandVoiceInputPhase) { _, _ in
-                scrollVoiceListToBottom(proxy: proxy)
+                .buttonStyle(VibeBarIslandButtonStyle(isProminent: true))
+                .disabled(combinedTranscriptForCopy.isEmpty)
+
+                Button(lang.t("virtualKeyboard.clear")) {
+                    model.clearVirtualKeyboardVoiceTranscripts()
+                }
+                .buttonStyle(VibeBarIslandButtonStyle(isProminent: false))
+                .disabled(model.voiceInputHistory.isEmpty && model.voiceInputLiveTranscript.isEmpty)
+
+                Spacer(minLength: 0)
+
+                Button {
+                    model.showSettings()
+                    NotificationCenter.default.post(name: .openIslandSelectVoiceInputTab, object: nil)
+                } label: {
+                    Label(lang.t("virtualKeyboard.openSettings"), systemImage: "gearshape")
+                        .font(.system(size: 11, weight: .medium))
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.white.opacity(0.45))
             }
         }
-    }
-
-    private func scrollVoiceListToBottom(proxy: ScrollViewProxy) {
-        withAnimation(.easeOut(duration: 0.2)) {
-            proxy.scrollTo(Self.liveScrollBottomID, anchor: .bottom)
-        }
-    }
-
-    private func voiceHistoryRow(_ entry: VoiceInputHistoryEntry) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(entry.text)
-                .font(.system(size: 13, weight: .regular, design: .default))
-                .foregroundStyle(.white.opacity(0.9))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .textSelection(.enabled)
-            Text(entry.createdAt, style: .time)
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.white.opacity(0.28))
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private var liveTranscriptBlock: some View {
-        HStack(alignment: .top, spacing: 8) {
-            if model.closedIslandVoiceInputPhase == .listening {
-                Circle()
-                    .fill(Color.green.opacity(0.75))
-                    .frame(width: 6, height: 6)
-                    .padding(.top, 5)
-                    .accessibilityHidden(true)
-            }
-            Text(model.voiceInputLiveTranscript.isEmpty && model.closedIslandVoiceInputPhase == .listening
-                ? lang.t("virtualKeyboard.voiceListeningPlaceholder")
-                : model.voiceInputLiveTranscript)
-                .font(.system(size: 13, weight: .regular, design: .default))
-                .foregroundStyle(
-                    model.voiceInputLiveTranscript.isEmpty && model.closedIslandVoiceInputPhase == .listening
-                        ? .white.opacity(0.35)
-                        : .white.opacity(0.88)
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(MacOSVibeBarDesignSystem.surfaceCard.opacity(0.92))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(MacOSVibeBarDesignSystem.strokeColor, lineWidth: 1)
                 )
-                .italic(model.closedIslandVoiceInputPhase == .listening)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .textSelection(.enabled)
+        )
+    }
+
+    private func handleCanvasPartSelect(_ part: AhaKeyStudioPart) {
+        switch part {
+        case .key1, .key2, .key3, .key4:
+            break
+        case .lightBar, .oledDisplay, .magneticPort, .toggleSwitch:
+            openHardwareSettings()
         }
     }
 
-    // MARK: - Four-up quick keys (layout aligned with AhaKey `moduleCard` strip)
-
-    private struct QuickPadItem: Identifiable {
-        let id: String
-        let systemImage: String
-        let titleKey: String
-        let insert: String
+    private func openHardwareSettings() {
+        model.showSettings()
+        NotificationCenter.default.post(name: .openIslandSelectHardwareTab, object: nil)
     }
 
-    private static let quickPadItems: [QuickPadItem] = [
-        .init(id: "voice", systemImage: "waveform", titleKey: "virtualKeyboard.quick.voice", insert: "\t"),
-        .init(id: "device", systemImage: "battery.75percent", titleKey: "virtualKeyboard.quick.device", insert: "/"),
-        .init(id: "approve", systemImage: "checkmark.circle", titleKey: "virtualKeyboard.quick.approve", insert: "./"),
-        .init(id: "oled", systemImage: "rectangle.inset.filled", titleKey: "virtualKeyboard.quick.oled", insert: "\n"),
-    ]
-
-    private let quickPadCardCorner: CGFloat = 12
-    private let quickPadCardHeight: CGFloat = 96
-    private let quickPadIconSize: CGFloat = 22
-    private let quickPadTitleFont: CGFloat = 11
-
-    private var quickPadRow: some View {
-        HStack(spacing: IslandChromeMetrics.expandedIslandComponentSpacing) {
-            ForEach(Self.quickPadItems) { item in
-                quickPadCard(item)
-            }
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private func quickPadCard(_ item: QuickPadItem) -> some View {
-        Button {
-            applyQuickInsert(item.insert)
-        } label: {
-            VStack(spacing: 0) {
-                Spacer(minLength: 4)
-                Image(systemName: item.systemImage)
-                    .font(.system(size: quickPadIconSize, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.95))
-                Spacer(minLength: 4)
-                Rectangle()
-                    .fill(Color.white.opacity(0.06))
-                    .frame(height: 1)
-                    .padding(.horizontal, max(8, 10))
-                Text(lang.t(item.titleKey))
-                    .font(.system(size: quickPadTitleFont, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.96))
-                    .padding(.top, 4)
-                    .padding(.bottom, 6)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: quickPadCardHeight)
-            .background(
-                RoundedRectangle(cornerRadius: quickPadCardCorner, style: .continuous)
-                    .fill(Color.white.opacity(0.06))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: quickPadCardCorner, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.1), lineWidth: 1)
-            )
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(lang.t(item.titleKey))
-    }
-
-    private func applyQuickInsert(_ text: String) {
+    private func handleVirtualKeyPress(_ role: AhaKeyKeyRole) {
         if model.virtualKeyboardSoundEnabled {
             NSSound.beep()
         }
-        model.voiceInputLiveTranscript.append(contentsOf: text)
+
+        let keyDraft = modeDraft.key(for: role)
+        switch role {
+        case .voice:
+            if keyDraft.voicePreset != nil || role == .voice {
+                nativeSpeech.toggleRecordingFromVoiceKey()
+            } else {
+                ShortcutInjection.postKeyDraft(keyDraft)
+            }
+        case .approve, .reject, .submit:
+            ShortcutInjection.postKeyDraft(keyDraft)
+        }
+    }
+}
+
+private struct VibeBarIslandButtonStyle: ButtonStyle {
+    var isProminent: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(
+                isProminent
+                    ? MacOSVibeBarDesignSystem.primaryTextColor
+                    : MacOSVibeBarDesignSystem.secondaryTextColor
+            )
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(
+                        configuration.isPressed
+                            ? MacOSVibeBarDesignSystem.pressedFillColor
+                            : (isProminent
+                                ? MacOSVibeBarDesignSystem.surfaceElevated
+                                : MacOSVibeBarDesignSystem.hoverFillColor)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(
+                                isProminent
+                                    ? MacOSVibeBarDesignSystem.strongStrokeColor
+                                    : MacOSVibeBarDesignSystem.strokeColor,
+                                lineWidth: 1
+                            )
+                    )
+            )
     }
 }

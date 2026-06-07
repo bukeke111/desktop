@@ -6,8 +6,11 @@ import OpenIslandCore
 @MainActor
 final class OverlayPanelController {
     private static let minimumOpenedPanelWidth: CGFloat = 680
+    private static let minimumVirtualKeyboardPanelWidth: CGFloat = 760
     private static let maximumOpenedPanelWidth: CGFloat = 740
+    private static let maximumVirtualKeyboardPanelWidth: CGFloat = 860
     private static let openedPanelWidthFactor: CGFloat = 0.46
+    private static let virtualKeyboardPanelWidthFactor: CGFloat = 0.50
     private static let preferredNotificationPanelWidth: CGFloat = 620
     private static let openedContentWidthPadding: CGFloat = 28
     private static let openedContentBottomPadding: CGFloat = 0
@@ -398,11 +401,23 @@ final class OverlayPanelController {
         return Self.rectContainsIncludingEdges(contentRect, point: screenPoint)
     }
 
-    func openedPanelWidth(for screen: NSScreen?) -> CGFloat {
+    func openedPanelWidth(for screen: NSScreen?, model: AppModel? = nil) -> CGFloat {
         guard let screen else { return 820 }
+        let usesVirtualKeyboardLayout = model.map {
+            $0.effectiveExpandedIslandContentMode == .virtualKeyboard && !$0.forcesExpandedSessionsBody
+        } ?? false
+        let minWidth = usesVirtualKeyboardLayout
+            ? Self.minimumVirtualKeyboardPanelWidth
+            : Self.minimumOpenedPanelWidth
+        let maxWidth = usesVirtualKeyboardLayout
+            ? Self.maximumVirtualKeyboardPanelWidth
+            : Self.maximumOpenedPanelWidth
+        let factor = usesVirtualKeyboardLayout
+            ? Self.virtualKeyboardPanelWidthFactor
+            : Self.openedPanelWidthFactor
         return min(
-            max(screen.visibleFrame.width * Self.openedPanelWidthFactor, Self.minimumOpenedPanelWidth),
-            min(Self.maximumOpenedPanelWidth, screen.visibleFrame.width - 32)
+            max(screen.visibleFrame.width * factor, minWidth),
+            min(maxWidth, screen.visibleFrame.width - 32)
         )
     }
 
@@ -524,12 +539,12 @@ final class OverlayPanelController {
 
         guard let model else {
             return CGSize(
-                width: openedPanelWidth(for: screen) + Self.openedContentWidthPadding + (insets.horizontal * 2),
+                width: openedPanelWidth(for: screen, model: nil) + Self.openedContentWidthPadding + (insets.horizontal * 2),
                 height: screen.notchSize.height + Self.openedEmptyStateHeight + Self.openedContentBottomPadding + insets.bottom
             )
         }
 
-        let panelWidth = openedPanelWidth(for: screen)
+        let panelWidth = openedPanelWidth(for: screen, model: model)
         let contentHeight = openedContentHeight(for: model)
         // Use at least the empty-state height so the window doesn't shrink
         // when sessions come and go while opened.

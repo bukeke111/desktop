@@ -22,11 +22,13 @@ cd "$repo_root"
 swift build -c debug --product OpenIslandApp
 swift build -c debug --product OpenIslandHooks
 swift build -c debug --product OpenIslandSetup
+swift build -c debug --product AhaKeyAgent
 
 build_root="$(swift build -c debug --show-bin-path)"
 app_binary="$build_root/OpenIslandApp"
 hooks_binary="$build_root/OpenIslandHooks"
 setup_binary="$build_root/OpenIslandSetup"
+agent_binary="$build_root/AhaKeyAgent"
 
 python3 "$brand_script"
 if [ "$skip_setup" = false ]; then
@@ -43,6 +45,11 @@ sleep 2
 command cp "$app_binary" "$bundle_binary"
 command cp "$hooks_binary" "$bundle_dir/Contents/Helpers/OpenIslandHooks"
 command cp "$setup_binary" "$bundle_dir/Contents/Helpers/OpenIslandSetup"
+if [ -f "$agent_binary" ]; then
+  command cp "$agent_binary" "$bundle_dir/Contents/MacOS/AhaKeyAgent"
+  command cp "$agent_binary" "$bundle_dir/Contents/MacOS/ahakeyconfig-agent"
+  chmod +x "$bundle_dir/Contents/MacOS/AhaKeyAgent" "$bundle_dir/Contents/MacOS/ahakeyconfig-agent"
+fi
 command cp "$brand_icon" "$bundle_dir/Contents/Resources/OpenIsland.icns"
 chmod +x "$bundle_binary" "$bundle_dir/Contents/Helpers/OpenIslandHooks" "$bundle_dir/Contents/Helpers/OpenIslandSetup"
 
@@ -91,6 +98,12 @@ cat > "$plist_path" <<EOF
     <string>14.0</string>
     <key>NSAppleEventsUsageDescription</key>
     <string>Open Island needs automation access to focus Terminal and iTerm sessions for jump-back.</string>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>AhaKey needs Bluetooth to connect and configure your keyboard.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>AhaKey needs microphone access for voice input.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>AhaKey uses speech recognition for voice transcription.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSPrincipalClass</key>

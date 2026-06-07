@@ -65,3 +65,11 @@ struct VoiceInputHistoryEntry: Identifiable, Equatable, Sendable {
     let createdAt: Date
     var text: String
 }
+
+enum ClosedIslandRightSlotDisplay: String, CaseIterable, Identifiable, Sendable {
+    case sessionCount
+    case proxy
+    case hidden
+
+    var id: String { rawValue }
+}
