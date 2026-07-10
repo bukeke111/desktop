@@ -7,20 +7,14 @@ struct VoiceInputWorkspacePane: View {
     var body: some View {
         Group {
             if showsAdvanced {
-                AhakeyWrappedSettingsPane(title: "高级语音设置", brandName: brandName) {
+                AhakeyWrappedSettingsPane(
+                    title: "高级语音设置",
+                    brandName: brandName,
+                    onBack: { showsAdvanced = false }
+                ) {
                     Text("虚拟键盘高级路由设置将在硬件 Tab 中配置。")
                         .font(.callout)
                         .foregroundStyle(AhakeySettingsTheme.secondaryText)
-                }
-                .overlay(alignment: .topLeading) {
-                    Button { showsAdvanced = false } label: {
-                        Label("返回", systemImage: "chevron.left")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(AhakeySettingsTheme.secondaryText)
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.leading, AhakeySettingsTheme.contentPadding)
-                    .padding(.top, 16)
                 }
             } else {
                 mainWorkspace

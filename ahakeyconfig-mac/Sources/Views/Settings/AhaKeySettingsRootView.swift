@@ -9,20 +9,26 @@ struct AhaKeySettingsRootView: View {
     @State private var dynamicIslandRoute: AhaKeyDynamicIslandSettingsRoute = .root
     @State private var voiceShowsAdvanced = false
     @State private var showsGeneralSettings = false
+    @State private var showsUserCenter = false
 
     private let brandName = "AhaKey"
 
     var body: some View {
         AhakeySettingsRootChrome {
-            AhakeySettingsFlatSidebar(bleManager: bleManager, selection: $selectedTab)
-                .onChange(of: selectedTab) { _ in
-                    showsGeneralSettings = false
-                }
+            AhakeySettingsFlatSidebar(
+                bleManager: bleManager,
+                selection: $selectedTab,
+                onUserTap: openUserCenter
+            )
+            .onChange(of: selectedTab) { _ in
+                showsGeneralSettings = false
+                showsUserCenter = false
+            }
         } detail: {
             VStack(spacing: 0) {
                 AhakeySettingsGlobalTopBar(
                     brandName: brandName,
-                    onSettingsTap: { showsGeneralSettings = true }
+                    onSettingsTap: openGeneralSettings
                 )
                 detailView
             }
@@ -36,16 +42,25 @@ struct AhaKeySettingsRootView: View {
             if let raw = notification.userInfo?[StudioNavigationUserInfoKey.tab] as? String,
                let tab = AhaKeySettingsTab(rawValue: raw) {
                 selectedTab = tab
+                showsGeneralSettings = false
+                showsUserCenter = false
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .ahaKeyOpenUserCenter)) { _ in
+            openUserCenter()
         }
     }
 
     @ViewBuilder
     private var detailView: some View {
-        if showsGeneralSettings {
-            AhakeyGeneralSettingsPane(bleManager: bleManager) {
-                showsGeneralSettings = false
-            }
+        if showsUserCenter {
+            AhaKeyUserCenterPane(onClose: { showsUserCenter = false })
+        } else if showsGeneralSettings {
+            AhakeyGeneralSettingsPane(
+                bleManager: bleManager,
+                onClose: { showsGeneralSettings = false },
+                onOpenUserCenter: openUserCenter
+            )
         } else {
             switch selectedTab {
             case .dynamicIsland:
@@ -64,9 +79,22 @@ struct AhaKeySettingsRootView: View {
         }
     }
 
+    private func openUserCenter() {
+        showsGeneralSettings = false
+        showsUserCenter = true
+    }
+
+    private func openGeneralSettings() {
+        showsUserCenter = false
+        showsGeneralSettings = true
+    }
+
     private func handleStudioNavigation(_ notification: Notification) {
         guard let raw = notification.userInfo?[StudioNavigationUserInfoKey.section] as? String,
               let section = StudioNavigationSection(rawValue: raw) else { return }
+
+        showsGeneralSettings = false
+        showsUserCenter = false
 
         switch section {
         case .voiceAgent, .approve, .voice:

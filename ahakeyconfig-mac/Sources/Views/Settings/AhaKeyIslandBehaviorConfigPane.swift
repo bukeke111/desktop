@@ -1,37 +1,49 @@
 import SwiftUI
 import VibeBar
 
-/// 灵动岛「灵动岛配置」：系统 / 语言 / 行为 / 尺寸 / 声音。
+/// 展开岛配置：预览 → 组件库 → 交互 → 个性化；空壳入口保留占位。
 struct AhaKeyIslandBehaviorConfigPane: View {
+    @ObservedObject var state: VibeBarState
     @Binding var route: AhaKeyDynamicIslandSettingsRoute
     let brandName: String
 
     @AppStorage(VibeBarIslandAppearanceSettings.hoverExpandKey) private var hoverExpandEnabled = true
     @AppStorage(VibeBarIslandAppearanceSettings.autoCollapseOnLeaveKey) private var autoCollapseOnLeave = true
     @AppStorage(VibeBarIslandAppearanceSettings.hapticFeedbackKey) private var hapticFeedbackEnabled = true
-    @AppStorage(VibeBarIslandAppearanceSettings.suppressForegroundNotificationsKey) private var suppressForegroundNotifications = true
-    @AppStorage(VibeBarIslandAppearanceSettings.replyInCompletionCardKey) private var replyInCompletionCard = true
-    @AppStorage(VibeBarIslandSoundSettings.mutedDefaultsKey) private var isIslandSoundMuted = false
-    @AppStorage(AhaKeyIslandAppSettings.showInDockKey) private var showInDock = true
-    @AppStorage(AhaKeyIslandAppSettings.openAtLoginKey) private var openAtLogin = false
 
-    @State private var preferredDisplay = VibeBarIslandAppearanceSettings.preferredDisplay
-    @State private var languageMode = VibeBarIslandAppearanceSettings.languageMode
     @State private var islandWidth = VibeBarIslandAppearanceSettings.islandWidth
     @State private var hoverExpandDelayMs = Double(VibeBarIslandAppearanceSettings.hoverExpandDelayMs)
+    @State private var showMoreInteraction = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("灵动岛配置")
-                .font(AhakeySettingsTheme.pageTitleFont)
-                .foregroundStyle(AhakeySettingsTheme.primaryText)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("展开岛配置")
+                    .font(AhakeySettingsTheme.pageTitleFont)
+                    .foregroundStyle(AhakeySettingsTheme.primaryText)
+                Text("悬停后的展开面板：模块、交互与个性化。系统级选项请到「通用」。")
+                    .font(AhakeySettingsTheme.rowSubtitleFont)
+                    .foregroundStyle(AhakeySettingsTheme.secondaryText)
+            }
 
-            systemSection
-            languageSection
-            behaviorSection
-            sizeSection
-            soundSection
-            advancedSection
+            AhaKeyIslandExpandedPreview(
+                state: state,
+                islandWidth: islandWidth,
+                sectionTitle: "展开岛预览"
+            )
+
+            modulesSection
+            appearanceSection
+
+            AhaKeySettingsDisclosureSection(
+                title: "交互与更多",
+                subtitle: "悬停、尺寸与高级功能",
+                isExpanded: $showMoreInteraction
+            ) {
+                interactionSection
+                widthHintSection
+                placeholderSection
+            }
         }
         .onAppear(perform: reloadFromStorage)
         .onReceive(NotificationCenter.default.publisher(for: VibeBarIslandAppearanceSettings.appearanceDidChangeNotification)) { _ in
@@ -39,60 +51,42 @@ struct AhaKeyIslandBehaviorConfigPane: View {
         }
     }
 
-    private var systemSection: some View {
-        AhakeySettingsCard(sectionTitle: "系统") {
-            AhakeySettingsToggleRow(
-                title: "登录时打开",
-                subtitle: nil,
-                isOn: Binding(
-                    get: { openAtLogin },
-                    set: { enabled in
-                        openAtLogin = enabled
-                        AhaKeyIslandAppSettings.openAtLogin = enabled
+    private var modulesSection: some View {
+        AhakeySettingsCard(sectionTitle: "模块") {
+            Button { route = .componentLibrary } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "square.stack.3d.up")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(AhakeySettingsTheme.accentBlue)
+                        .frame(width: 22)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("组件库")
+                            .font(AhakeySettingsTheme.rowTitleFont)
+                            .foregroundStyle(AhakeySettingsTheme.primaryText)
+                        Text("管理灯带、OLED、四键、底座等模块显隐与顺序")
+                            .font(AhakeySettingsTheme.rowSubtitleFont)
+                            .foregroundStyle(AhakeySettingsTheme.secondaryText)
                     }
-                )
-            )
-            AhakeySettingsCardDivider()
-            AhakeySettingsMenuRow(
-                title: "显示器",
-                selectionTitle: preferredDisplay.title
-            ) {
-                ForEach(VibeBarIslandAppearanceSettings.PreferredDisplay.allCases) { option in
-                    Button(option.title) {
-                        preferredDisplay = option
-                        VibeBarIslandAppearanceSettings.preferredDisplay = option
-                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(AhakeySettingsTheme.tertiaryText)
                 }
+                .padding(.horizontal, AhakeySettingsTheme.rowPaddingH)
+                .padding(.vertical, 14)
             }
+            .buttonStyle(.plain)
         }
     }
 
-    private var languageSection: some View {
-        AhakeySettingsCard(sectionTitle: "语言") {
-            AhakeySettingsMenuRow(
-                title: "语言",
-                selectionTitle: languageMode.title
-            ) {
-                ForEach(VibeBarIslandAppearanceSettings.LanguageMode.allCases) { option in
-                    Button(option.title) {
-                        languageMode = option
-                        VibeBarIslandAppearanceSettings.languageMode = option
-                    }
-                }
-            }
-        }
-    }
-
-    private var behaviorSection: some View {
-        AhakeySettingsCard(sectionTitle: "行为") {
+    private var interactionSection: some View {
+        AhakeySettingsCard(sectionTitle: "交互") {
             AhakeySettingsToggleRow(
                 title: "悬停时展开",
                 subtitle: nil,
                 isOn: $hoverExpandEnabled
             )
-            .onChange(of: hoverExpandEnabled) { _ in
-                notifyAppearanceChanged()
-            }
+            .onChange(of: hoverExpandEnabled) { _ in notifyAppearanceChanged() }
 
             AhakeySettingsCardDivider()
             AhakeySettingsToggleRow(
@@ -100,22 +94,7 @@ struct AhaKeyIslandBehaviorConfigPane: View {
                 subtitle: nil,
                 isOn: $autoCollapseOnLeave
             )
-            .onChange(of: autoCollapseOnLeave) { _ in
-                notifyAppearanceChanged()
-            }
-
-            AhakeySettingsCardDivider()
-            AhakeySettingsToggleRow(
-                title: "在 Dock 中显示图标",
-                subtitle: nil,
-                isOn: Binding(
-                    get: { showInDock },
-                    set: { enabled in
-                        showInDock = enabled
-                        AhaKeyIslandAppSettings.showInDock = enabled
-                    }
-                )
-            )
+            .onChange(of: autoCollapseOnLeave) { _ in notifyAppearanceChanged() }
 
             AhakeySettingsCardDivider()
             AhakeySettingsToggleRow(
@@ -123,59 +102,10 @@ struct AhaKeyIslandBehaviorConfigPane: View {
                 subtitle: nil,
                 isOn: $hapticFeedbackEnabled
             )
-            .onChange(of: hapticFeedbackEnabled) { _ in
-                notifyAppearanceChanged()
-            }
+            .onChange(of: hapticFeedbackEnabled) { _ in notifyAppearanceChanged() }
 
             AhakeySettingsCardDivider()
-            AhakeySettingsToggleRow(
-                title: "在完成卡片中回复",
-                subtitle: nil,
-                isOn: $replyInCompletionCard
-            )
-            .onChange(of: replyInCompletionCard) { _ in
-                notifyAppearanceChanged()
-            }
-
-            AhakeySettingsCardDivider()
-            AhakeySettingsToggleRow(
-                title: "前台会话不弹出通知",
-                subtitle: nil,
-                isOn: $suppressForegroundNotifications
-            )
-            .onChange(of: suppressForegroundNotifications) { _ in
-                notifyAppearanceChanged()
-            }
-        }
-    }
-
-    private var sizeSection: some View {
-        AhakeySettingsCard(sectionTitle: "尺寸与延迟") {
             VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("灵动岛宽度")
-                        .font(AhakeySettingsTheme.rowTitleFont)
-                        .foregroundStyle(AhakeySettingsTheme.primaryText)
-                    Spacer()
-                    Text("\(Int(islandWidth)) pt")
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .foregroundStyle(AhakeySettingsTheme.secondaryText)
-                }
-                Slider(
-                    value: Binding(
-                        get: { Double(islandWidth) },
-                        set: { islandWidth = CGFloat($0) }
-                    ),
-                    in: 320...560,
-                    step: 10
-                )
-                .onChange(of: islandWidth) { width in
-                    VibeBarIslandAppearanceSettings.islandWidth = width
-                }
-
-                AhakeySettingsCardDivider()
-                    .padding(.horizontal, -AhakeySettingsTheme.rowPaddingH)
-
                 HStack {
                     Text("悬停展开延迟")
                         .font(AhakeySettingsTheme.rowTitleFont)
@@ -185,7 +115,7 @@ struct AhaKeyIslandBehaviorConfigPane: View {
                         .font(.system(size: 13, weight: .semibold, design: .rounded))
                         .foregroundStyle(AhakeySettingsTheme.secondaryText)
                 }
-                Slider(value: $hoverExpandDelayMs, in: 200...2000, step: 100)
+                Slider(value: $hoverExpandDelayMs, in: 100...2000, step: 100)
                     .onChange(of: hoverExpandDelayMs) { value in
                         VibeBarIslandAppearanceSettings.hoverExpandDelayMs = Int(value)
                     }
@@ -195,33 +125,72 @@ struct AhaKeyIslandBehaviorConfigPane: View {
         }
     }
 
-    private var soundSection: some View {
-        AhakeySettingsCard(sectionTitle: "声音") {
-            AhakeySettingsToggleRow(
-                title: "展开/收起音效",
-                subtitle: nil,
-                isOn: Binding(
-                    get: { !isIslandSoundMuted },
-                    set: { enabled in
-                        isIslandSoundMuted = !enabled
-                        if enabled {
-                            VibeBarIslandSoundSettings.playInteractionIfEnabled()
-                        }
-                    }
-                )
-            )
-            AhakeySettingsCardDivider()
-            settingsLinkRow(route: .sound, title: "更多声音设置", subtitle: nil)
+    private var widthHintSection: some View {
+        AhakeySettingsCard(sectionTitle: "尺寸") {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("岛宽度")
+                        .font(AhakeySettingsTheme.rowTitleFont)
+                        .foregroundStyle(AhakeySettingsTheme.primaryText)
+                    Text("与常驻岛共用，请在「常驻岛」中调整")
+                        .font(AhakeySettingsTheme.rowSubtitleFont)
+                        .foregroundStyle(AhakeySettingsTheme.secondaryText)
+                }
+                Spacer()
+                Text("\(Int(islandWidth)) pt")
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .foregroundStyle(AhakeySettingsTheme.secondaryText)
+            }
+            .padding(.horizontal, AhakeySettingsTheme.rowPaddingH)
+            .padding(.vertical, 14)
         }
     }
 
-    private var advancedSection: some View {
-        AhakeySettingsCard(sectionTitle: "高级") {
-            settingsLinkRow(route: .display, title: "显示与布局", subtitle: "信息密度与展开面板细节")
-            AhakeySettingsCardDivider()
-            settingsLinkRow(route: .componentLibrary, title: "组件库", subtitle: "管理灵动岛可展示的组件模块")
-            AhakeySettingsCardDivider()
-            settingsLinkRow(route: .agentSessions, title: "Agent 会话", subtitle: "配置会话在胶囊中的展示规则")
+    private var appearanceSection: some View {
+        AhakeySettingsCard(sectionTitle: "个性化") {
+            HStack(alignment: .center, spacing: 12) {
+                Image(systemName: "paintpalette.fill")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(AhakeySettingsTheme.secondaryText)
+                    .frame(width: 22)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        Text("焕肤")
+                            .font(AhakeySettingsTheme.rowTitleFont)
+                            .foregroundStyle(AhakeySettingsTheme.primaryText)
+                        Text("即将推出")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(AhakeySettingsTheme.tertiaryText)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color.white.opacity(0.06)))
+                    }
+                    Text("更换机身材质、灯效主题与键帽风格")
+                        .font(AhakeySettingsTheme.rowSubtitleFont)
+                        .foregroundStyle(AhakeySettingsTheme.secondaryText)
+                }
+
+                Spacer(minLength: 0)
+
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(AhakeySettingsTheme.tertiaryText)
+            }
+            .padding(.horizontal, AhakeySettingsTheme.rowPaddingH)
+            .padding(.vertical, 14)
+            .opacity(0.72)
+            .accessibilityLabel("焕肤，即将推出")
+        }
+    }
+
+    private var placeholderSection: some View {
+        AhakeySettingsCard(sectionTitle: "高级功能") {
+            settingsLinkRow(
+                route: .display,
+                title: "显示与布局",
+                subtitle: "展开面板信息密度等（占位）"
+            )
         }
     }
 
@@ -233,9 +202,17 @@ struct AhaKeyIslandBehaviorConfigPane: View {
         Button { route = target } label: {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: subtitle == nil ? 0 : 3) {
-                    Text(title)
-                        .font(AhakeySettingsTheme.rowTitleFont)
-                        .foregroundStyle(AhakeySettingsTheme.primaryText)
+                    HStack(spacing: 8) {
+                        Text(title)
+                            .font(AhakeySettingsTheme.rowTitleFont)
+                            .foregroundStyle(AhakeySettingsTheme.primaryText)
+                        Text("占位")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(AhakeySettingsTheme.tertiaryText)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color.white.opacity(0.06)))
+                    }
                     if let subtitle, !subtitle.isEmpty {
                         Text(subtitle)
                             .font(AhakeySettingsTheme.rowSubtitleFont)
@@ -254,12 +231,10 @@ struct AhaKeyIslandBehaviorConfigPane: View {
     }
 
     private func reloadFromStorage() {
-        preferredDisplay = VibeBarIslandAppearanceSettings.preferredDisplay
-        languageMode = VibeBarIslandAppearanceSettings.languageMode
         islandWidth = VibeBarIslandAppearanceSettings.islandWidth
         hoverExpandDelayMs = Double(VibeBarIslandAppearanceSettings.hoverExpandDelayMs)
-        openAtLogin = AhaKeyIslandAppSettings.openAtLogin
-        showInDock = AhaKeyIslandAppSettings.showInDock
+        state.islandWidth = islandWidth
+        state.enabledExpandedModules = VibeBarIslandAppearanceSettings.enabledExpandedModules
     }
 
     private func notifyAppearanceChanged() {

@@ -18,8 +18,9 @@ struct AhaKeyConfigApp: App {
                 .frame(minWidth: 1180, minHeight: 680)
                 .background(MainWindowReopenHelper())
                 .onAppear {
-                    let reopenMain: () -> Void = { [weak appDelegate] in
-                        appDelegate?.reopenMainWindow()
+                    // 用 AppDelegate.shared，避免 weak 捕获 App 属性包装器导致回调失效。
+                    let reopenMain: () -> Void = {
+                        AppDelegate.shared?.reopenMainWindow()
                     }
                     vibeBarBridge.attach(bleManager: bleManager, onOpenMainWindow: reopenMain)
                     wireVibeBarNavigation(state: vibeBarBridge.state, reopenMain: reopenMain)
@@ -39,7 +40,7 @@ struct AhaKeyConfigApp: App {
         if #available(macOS 13.0, *) {
             MenuBarExtra("AhaKey", systemImage: "keyboard") {
                 Button("打开主窗口") {
-                    appDelegate.reopenMainWindow()
+                    AppDelegate.shared?.reopenMainWindow()
                 }
 
                 Divider()
@@ -56,6 +57,15 @@ struct AhaKeyConfigApp: App {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+    private(set) static weak var shared: AppDelegate?
+
+    /// 由 SwiftUI `openWindow` 注册；主窗口关闭后仍可用于重建 WindowGroup。
+    private static var openMainWindowHandler: (@MainActor () -> Void)?
+
+    static func registerOpenMainWindow(_ handler: @escaping @MainActor () -> Void) {
+        openMainWindowHandler = handler
+    }
+
     private var voiceHUDPanel: NSPanel?
     private var voiceHUDHostingView: NSHostingView<VoiceInputFloatingHUD>?
     private var voiceHUDCancellables = Set<AnyCancellable>()
@@ -68,6 +78,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AppDelegate.shared = self
+
         // 单实例：检查是否已有实例在运行
         let bundleID = Bundle.main.bundleIdentifier ?? "lab.jawa.ahakeyconfig"
         let currentBundlePath = Bundle.main.bundlePath
@@ -135,29 +147,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func reopenMainWindow() {
         NSApp.activate(ignoringOtherApps: true)
 
-        let studioWindows = NSApp.windows.filter { window in
-            !(window is NSPanel)
-                && window.styleMask.contains(.titled)
-                && window.frame.width >= 800
-                && window.frame.height >= 500
-        }
-
-        if let visible = studioWindows.first(where: { $0.isVisible && !$0.isMiniaturized }) {
-            visible.makeKeyAndOrderFront(nil)
-            return
-        }
-        if let miniaturized = studioWindows.first(where: \.isMiniaturized) {
-            miniaturized.deminiaturize(nil)
-            miniaturized.makeKeyAndOrderFront(nil)
-            return
-        }
-        if let hidden = studioWindows.first {
-            hidden.makeKeyAndOrderFront(nil)
+        if let window = Self.findStudioMainWindow() {
+            if window.isMiniaturized {
+                window.deminiaturize(nil)
+            }
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
             return
         }
 
-        // 主窗口已关闭：通知 SwiftUI 重新打开 WindowGroup。
+        // 主窗口已关闭：优先走已注册的 openWindow；并广播通知兜底。
+        if let handler = Self.openMainWindowHandler {
+            handler()
+        }
         NotificationCenter.default.post(name: .ahaKeyReopenMainWindow, object: nil)
+
+        // 下一拍再抢一次前台，避免新建窗口仍落在后台。
+        DispatchQueue.main.async {
+            if let window = Self.findStudioMainWindow() {
+                window.makeKeyAndOrderFront(nil)
+                NSApp.activate(ignoringOtherApps: true)
+            }
+        }
+    }
+
+    private static func findStudioMainWindow() -> NSWindow? {
+        let candidates = NSApp.windows.filter { window in
+            guard !(window is NSPanel) else { return false }
+            guard window.styleMask.contains(.titled) else { return false }
+            // 灵动岛 / HUD 等小窗排除；主 Studio 窗口通常 ≥ 800×500。
+            let size = window.frame.size
+            return size.width >= 700 && size.height >= 450
+        }
+        if let visible = candidates.first(where: { $0.isVisible && !$0.isMiniaturized }) {
+            return visible
+        }
+        if let miniaturized = candidates.first(where: \.isMiniaturized) {
+            return miniaturized
+        }
+        return candidates.first
     }
 
     private func installVoiceHUDPanel() {
@@ -330,4 +358,16 @@ private func wireVibeBarNavigation(state: VibeBarState, reopenMain: @escaping ()
         reopenMain()
         StudioNavigationRouter.shared.navigate(to: .voice)
     }
+    state.onKeyRecord = {
+        NativeSpeechTranscriptionService.shared.toggleRecordingFromVoiceKey()
+    }
+    state.onKeyApprove = {
+        reopenMain()
+        StudioNavigationRouter.shared.navigate(to: .approve)
+    }
+    state.onKeyReject = {
+        reopenMain()
+        StudioNavigationRouter.shared.navigate(to: .approve)
+    }
+    state.onKeySwitch = nil
 }

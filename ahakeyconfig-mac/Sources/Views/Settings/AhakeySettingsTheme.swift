@@ -14,6 +14,7 @@ enum AhakeySettingsTheme {
 
     static let accentBlue = Color(red: 0.04, green: 0.52, blue: 1.0)
     static let proGold = Color(red: 0.85, green: 0.72, blue: 0.38)
+    static let dangerText = Color(red: 1.0, green: 0.42, blue: 0.38)
 
     static let sidebarSelection = Color.white.opacity(0.08)
     static let controlFill = Color.white.opacity(0.10)

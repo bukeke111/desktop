@@ -1,7 +1,7 @@
 import SwiftUI
 import VibeBar
 
-/// 灵动岛 Settings 根容器：刘海配置 / 灵动岛配置 + 子路由。
+/// 灵动岛 Settings 根容器：常驻岛 / 展开岛 / 通用 + 子路由（空壳保留占位）。
 struct AhaKeyDynamicIslandSettingsPane: View {
     @ObservedObject var state: VibeBarState
     @Binding var route: AhaKeyDynamicIslandSettingsRoute
@@ -12,24 +12,35 @@ struct AhaKeyDynamicIslandSettingsPane: View {
     @AppStorage(VibeBarIslandAppearanceSettings.hoverExpandKey) private var hoverExpandEnabled = true
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            Group {
-                switch route {
-                case .root:
-                    rootContent
-                case .componentLibrary:
-                    componentLibraryPane
-                case .agentSessions:
-                    agentSessionsPane
-                case .display:
-                    displayPane
-                case .sound:
-                    soundPane
-                }
-            }
-
-            if route != .root {
-                backButton
+        Group {
+            switch route {
+            case .root:
+                rootContent
+            case .componentLibrary:
+                AhaKeyIslandComponentLibraryPane(
+                    state: state,
+                    route: $route,
+                    brandName: brandName,
+                    onBack: popToRoot
+                )
+            case .keyPadSettings:
+                AhaKeyKeyPadSettingsPane(
+                    state: state,
+                    brandName: brandName,
+                    onBack: { route = .componentLibrary }
+                )
+            case .oledPetSettings:
+                AhaKeyOledPetSettingsPane(
+                    state: state,
+                    brandName: brandName,
+                    onBack: { route = .componentLibrary }
+                )
+            case .agentSessions:
+                agentSessionsPane
+            case .display:
+                displayPane
+            case .sound:
+                soundPane
             }
         }
     }
@@ -43,7 +54,9 @@ struct AhaKeyDynamicIslandSettingsPane: View {
                 case .notchConfig:
                     AhaKeyIslandStatusConfigPane(state: state, route: $route, brandName: brandName)
                 case .islandConfig:
-                    AhaKeyIslandBehaviorConfigPane(route: $route, brandName: brandName)
+                    AhaKeyIslandBehaviorConfigPane(state: state, route: $route, brandName: brandName)
+                case .general:
+                    AhaKeyIslandGeneralConfigPane(route: $route)
                 }
             }
             .padding(.horizontal, AhakeySettingsTheme.contentPadding)
@@ -52,31 +65,52 @@ struct AhaKeyDynamicIslandSettingsPane: View {
         }
     }
 
+    /// 显示子页：保留空壳，后续接信息密度等能力。
     private var displayPane: some View {
-        AhakeyWrappedSettingsPane(title: "显示", brandName: brandName) {
-            AhakeySettingsCard(sectionTitle: "灵动岛显示") {
-                AhakeySettingsToggleRow(
-                    title: "悬停时展开",
-                    subtitle: "鼠标移到顶部胶囊时自动展开面板",
-                    isOn: $hoverExpandEnabled
+        AhakeyWrappedSettingsPane(
+            title: "显示",
+            brandName: brandName,
+            onBack: popToRoot
+        ) {
+            AhakeySettingsCard(sectionTitle: "即将推出") {
+                placeholderRow(
+                    title: "信息密度",
+                    detail: "紧凑 / 标准 / 详细等布局选项，后续版本可配置。"
+                )
+                AhakeySettingsCardDivider()
+                placeholderRow(
+                    title: "展开面板细节",
+                    detail: "模块间距、字号与对齐等显示微调入口占位。"
                 )
             }
 
-            AhakeySettingsCard(sectionTitle: "信息密度") {
-                placeholderRow(
-                    title: "紧凑模式",
-                    detail: "收起态仅保留核心状态与右槽内容，后续版本可配置。"
+            AhakeySettingsCard(sectionTitle: "临时调试") {
+                AhakeySettingsToggleRow(
+                    title: "悬停时展开",
+                    subtitle: "正式入口在「展开岛 → 交互」；此处仅作联调占位。",
+                    isOn: $hoverExpandEnabled
                 )
+                .onChange(of: hoverExpandEnabled) { _ in
+                    NotificationCenter.default.post(
+                        name: VibeBarIslandAppearanceSettings.appearanceDidChangeNotification,
+                        object: nil
+                    )
+                }
             }
         }
     }
 
+    /// 声音详情子页：主开关在「通用」；此处保留更多选项空壳。
     private var soundPane: some View {
-        AhakeyWrappedSettingsPane(title: "声音", brandName: brandName) {
+        AhakeyWrappedSettingsPane(
+            title: "声音详情",
+            brandName: brandName,
+            onBack: popToRoot
+        ) {
             AhakeySettingsCard(sectionTitle: "提示音") {
                 AhakeySettingsToggleRow(
                     title: "展开/收起音效",
-                    subtitle: "灵动岛展开或收起时播放系统提示音",
+                    subtitle: "与「通用 → 声音」同步",
                     isOn: Binding(
                         get: { !isIslandSoundMuted },
                         set: { enabled in
@@ -88,30 +122,35 @@ struct AhaKeyDynamicIslandSettingsPane: View {
                     )
                 )
             }
-        }
-    }
 
-    private var componentLibraryPane: some View {
-        AhakeyWrappedSettingsPane(title: "组件库", brandName: brandName) {
-            AhakeySettingsCard(sectionTitle: "可用组件") {
-                componentLibraryRow(icon: "keyboard", title: "设备状态", detail: "连接、电量与模式")
+            AhakeySettingsCard(sectionTitle: "即将推出") {
+                placeholderRow(
+                    title: "自定义提示音",
+                    detail: "按交互类型选择系统音或自定义文件。"
+                )
                 AhakeySettingsCardDivider()
-                componentLibraryRow(icon: "mic.fill", title: "语音", detail: "录音与听写状态")
-                AhakeySettingsCardDivider()
-                componentLibraryRow(icon: "brain.head.profile", title: "Agent", detail: "运行中 IDE 与会话摘要")
-                AhakeySettingsCardDivider()
-                componentLibraryRow(icon: "hand.raised", title: "批准", detail: "拨杆 Auto / Ask 状态")
+                placeholderRow(
+                    title: "音量与均衡",
+                    detail: "独立于系统音量的灵动岛提示音调节。"
+                )
             }
-
-            Text("拖拽排序与自定义组件将在后续版本开放。")
-                .font(.caption)
-                .foregroundStyle(AhakeySettingsTheme.tertiaryText)
         }
     }
 
     private var agentSessionsPane: some View {
-        AhakeyWrappedSettingsPane(title: "Agent 会话", brandName: brandName) {
-            AhakeySettingsCard(sectionTitle: "活跃会话") {
+        AhakeyWrappedSettingsPane(
+            title: "Agent 会话",
+            brandName: brandName,
+            onBack: popToRoot
+        ) {
+            AhakeySettingsCard(sectionTitle: "即将推出") {
+                placeholderRow(
+                    title: "会话列表规则",
+                    detail: "按 Agent / 状态筛选、排序与聚合展示，后续版本接入。"
+                )
+            }
+
+            AhakeySettingsCard(sectionTitle: "预览占位") {
                 sessionPreviewRow(title: "Claude · editing", badge: "运行中", tint: .orange)
                 AhakeySettingsCardDivider()
                 sessionPreviewRow(title: "Cursor · composer", badge: "等待", tint: AhakeySettingsTheme.accentBlue)
@@ -119,7 +158,7 @@ struct AhaKeyDynamicIslandSettingsPane: View {
                 sessionPreviewRow(title: "Codex · terminal", badge: "空闲", tint: AhakeySettingsTheme.secondaryText)
             }
 
-            AhakeySettingsCard(sectionTitle: "右槽计数") {
+            AhakeySettingsCard(sectionTitle: "右槽计数（调试）") {
                 Stepper(value: Binding(
                     get: { VibeBarIslandAppearanceSettings.previewSessionCount },
                     set: { VibeBarIslandAppearanceSettings.previewSessionCount = $0 }
@@ -140,47 +179,27 @@ struct AhaKeyDynamicIslandSettingsPane: View {
         }
     }
 
-    private var backButton: some View {
-        Button { route = .root } label: {
-            Label("返回", systemImage: "chevron.left")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(AhakeySettingsTheme.secondaryText)
-        }
-        .buttonStyle(.plain)
-        .padding(.leading, AhakeySettingsTheme.contentPadding)
-        .padding(.top, 16)
+    /// 返回根页时保留当前分段（从哪进子页就回哪）。
+    private func popToRoot() {
+        route = .root
     }
 
     private func placeholderRow(title: String, detail: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(AhakeySettingsTheme.rowTitleFont)
-                .foregroundStyle(AhakeySettingsTheme.primaryText)
-            Text(detail)
-                .font(AhakeySettingsTheme.rowSubtitleFont)
-                .foregroundStyle(AhakeySettingsTheme.secondaryText)
-        }
-        .padding(.horizontal, AhakeySettingsTheme.rowPaddingH)
-        .padding(.vertical, 12)
-    }
-
-    private func componentLibraryRow(icon: String, title: String, detail: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(AhakeySettingsTheme.secondaryText)
-                .frame(width: 22)
-            VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 8) {
                 Text(title)
                     .font(AhakeySettingsTheme.rowTitleFont)
                     .foregroundStyle(AhakeySettingsTheme.primaryText)
-                Text(detail)
-                    .font(AhakeySettingsTheme.rowSubtitleFont)
-                    .foregroundStyle(AhakeySettingsTheme.secondaryText)
+                Text("占位")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(AhakeySettingsTheme.tertiaryText)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Color.white.opacity(0.06)))
             }
-            Spacer()
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(Color.green.opacity(0.85))
+            Text(detail)
+                .font(AhakeySettingsTheme.rowSubtitleFont)
+                .foregroundStyle(AhakeySettingsTheme.secondaryText)
         }
         .padding(.horizontal, AhakeySettingsTheme.rowPaddingH)
         .padding(.vertical, 12)

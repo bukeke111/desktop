@@ -8,7 +8,9 @@ struct VibeBarCompactIslandCapsule: View {
     var body: some View {
         VibeBarCompactNotchPreviewCapsule(
             model: VibeBarCompactNotchModel(state: state),
-            width: state.islandWidth
+            width: state.islandWidth,
+            agentStatus: state.agentStatus,
+            showsOuterCapsule: false
         )
         .contentShape(Capsule(style: .continuous))
         .onHover(perform: onHoverChanged)

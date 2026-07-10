@@ -61,18 +61,24 @@ struct NotchView<Expanded, CompactLeading, CompactTrailing>: View where Expanded
 
     private var topCornerRadius: CGFloat {
         if usesFixedShell {
-            let height = dynamicNotch.notchSize.height + 14
-            return height / 2
+            return compactShellHeight / 2
         }
         return dynamicNotch.state == .expanded ? expandedNotchCornerRadii.top : compactNotchCornerRadii.top
     }
 
     private var bottomCornerRadius: CGFloat {
         if usesFixedShell {
-            let height = dynamicNotch.notchSize.height + 14
-            return height / 2
+            return compactShellHeight / 2
         }
         return dynamicNotch.state == .expanded ? expandedNotchCornerRadii.bottom : compactNotchCornerRadii.bottom
+    }
+
+    /// Fixed-shell compact is taller than the physical notch so status + LED strip fit.
+    private var compactShellHeight: CGFloat {
+        if usesFixedShell {
+            return dynamicNotch.notchSize.height + 18
+        }
+        return dynamicNotch.notchSize.height
     }
 
     private var xOffset: CGFloat {
@@ -120,7 +126,7 @@ struct NotchView<Expanded, CompactLeading, CompactTrailing>: View where Expanded
                     width: dynamicNotch.state == .compact ? nil : dynamicNotch.notchSize.width,
                     height: (dynamicNotch.state == .compact && dynamicNotch.isHovering && !usesFixedShell)
                         ? dynamicNotch.menubarHeight
-                        : dynamicNotch.notchSize.height
+                        : compactShellHeight
                 )
 
             expandedContent()
@@ -133,7 +139,7 @@ struct NotchView<Expanded, CompactLeading, CompactTrailing>: View where Expanded
         }
         .padding(.horizontal, topCornerRadius)
         .fixedSize()
-        .frame(minWidth: minWidth, minHeight: dynamicNotch.notchSize.height)
+        .frame(minWidth: minWidth, minHeight: compactShellHeight)
         .onHover { hovering in
             if !usesFixedShell {
                 dynamicNotch.updateHoverState(hovering)
@@ -152,7 +158,7 @@ struct NotchView<Expanded, CompactLeading, CompactTrailing>: View where Expanded
                 legacyCompactContent()
             }
         }
-        .frame(height: dynamicNotch.notchSize.height)
+        .frame(height: compactShellHeight)
         .onChange(of: dynamicNotch.disableCompactLeading) { _ in
             if dynamicNotch.disableCompactLeading {
                 compactLeadingWidth = 0
@@ -199,10 +205,18 @@ struct NotchView<Expanded, CompactLeading, CompactTrailing>: View where Expanded
                     .transition(usesFixedShell ? fixedShellExpandedTransition : .blur(intensity: 10).combined(with: .scale(y: 0.6, anchor: .top)).combined(with: .opacity))
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: dynamicNotch.notchSize.height) }
-        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: safeAreaInset) }
-        .safeAreaInset(edge: .leading, spacing: 0) { Color.clear.frame(width: safeAreaInset) }
-        .safeAreaInset(edge: .trailing, spacing: 0) { Color.clear.frame(width: safeAreaInset) }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Color.clear.frame(height: usesFixedShell ? max(8, dynamicNotch.notchSize.height * 0.35) : dynamicNotch.notchSize.height)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear.frame(height: usesFixedShell ? 6 : safeAreaInset)
+        }
+        .safeAreaInset(edge: .leading, spacing: 0) {
+            Color.clear.frame(width: usesFixedShell ? 4 : safeAreaInset)
+        }
+        .safeAreaInset(edge: .trailing, spacing: 0) {
+            Color.clear.frame(width: usesFixedShell ? 4 : safeAreaInset)
+        }
         .frame(minWidth: islandShellWidth ?? dynamicNotch.notchSize.width)
     }
 }

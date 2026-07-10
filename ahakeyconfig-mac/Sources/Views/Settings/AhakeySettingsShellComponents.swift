@@ -4,26 +4,10 @@ import SwiftUI
 
 struct AhakeySettingsBrandHeader: View {
     var body: some View {
-        HStack(spacing: 10) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [Color.blue, Color.purple],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .frame(width: 32, height: 32)
-                Text("A")
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-            }
-            Text("AhaKey Studio")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(AhakeySettingsTheme.primaryText)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        Text("AhaKey Studio")
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(AhakeySettingsTheme.primaryText)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -79,35 +63,51 @@ struct AhakeySettingsSidebarDeviceCard: View {
 }
 
 struct AhakeySettingsSidebarUserCard: View {
+    @ObservedObject private var account = CloudAccountManager.shared
+    var onTap: (() -> Void)? = nil
+
     var body: some View {
-        HStack(spacing: 10) {
-            ZStack {
-                Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: [Color.purple.opacity(0.85), AhakeySettingsTheme.accentBlue],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
+        Button {
+            onTap?()
+        } label: {
+            HStack(spacing: 10) {
+                ZStack {
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.purple.opacity(0.85), AhakeySettingsTheme.accentBlue],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
                         )
-                    )
-                    .frame(width: 32, height: 32)
-                Text("A")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(.white)
+                        .frame(width: 32, height: 32)
+                    Text(account.avatarInitial)
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(.white)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(account.sidebarTitle)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(AhakeySettingsTheme.primaryText)
+                        .lineLimit(1)
+                    Text(account.sidebarSubtitle)
+                        .font(.system(size: 11))
+                        .foregroundStyle(AhakeySettingsTheme.secondaryText)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(AhakeySettingsTheme.tertiaryText)
             }
-            Text("AhaKey 用户")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(AhakeySettingsTheme.primaryText)
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.down")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(AhakeySettingsTheme.tertiaryText)
+            .padding(8)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(AhakeySettingsTheme.controlFill)
+            )
         }
-        .padding(8)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(AhakeySettingsTheme.controlFill)
-        )
+        .buttonStyle(.plain)
+        .disabled(onTap == nil)
     }
 }
 

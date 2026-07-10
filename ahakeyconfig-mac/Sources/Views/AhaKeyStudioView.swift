@@ -193,7 +193,7 @@ struct AhaKeyStudioView: View {
         .alert("AhaType 未注册登录", isPresented: $showsAhaTypeLoginRequiredToast) {
             Button("知道了", role: .cancel) {}
             Button("注册登录") {
-                showsCloudAccount = true
+                openCloudAccountEntry()
             }
         } message: {
             Text("请先注册登录 AhaType 后再开启云端整理。")
@@ -209,12 +209,20 @@ struct AhaKeyStudioView: View {
                 .frame(width: 720, height: 720)
         }
         .sheet(isPresented: $showsCloudAccount) {
-            CloudAccountView()
-                .frame(width: 520, height: 620)
+            CloudAccountSheet()
+                .frame(width: 560, height: 680)
         }
     }
 
     private var isEmbedded: Bool { presentation == .embeddedClient }
+
+    private func openCloudAccountEntry() {
+        if isEmbedded {
+            StudioNavigationRouter.shared.openUserCenter()
+        } else {
+            showsCloudAccount = true
+        }
+    }
 
     private var previewGeneration: DeviceGeneration {
         DeviceGeneration(rawValue: previewGenerationRaw) ?? .gen2
@@ -356,7 +364,7 @@ struct AhaKeyStudioView: View {
                 }
                 Divider()
                 Button("云端账号 · AhaType…") {
-                    showsCloudAccount = true
+                    openCloudAccountEntry()
                 }
                 Button("刷新 AhaType 状态") {
                     ahaType.refreshFromDisk()
@@ -4136,21 +4144,13 @@ private struct DeviceInfoSheetContainer: View {
     }
 }
 
-private struct CloudAccountView: View {
+private struct CloudAccountSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @StateObject private var account = CloudAccountManager.shared
-    @StateObject private var optimizer = AhaTypeTextOptimizer.shared
-    @FocusState private var focusedLoginField: LoginField?
-
-    private enum LoginField {
-        case phone
-        case password
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("云端账号 · AhaType")
+                Text("用户中心")
                     .font(.headline)
                 Spacer()
                 Button("关闭") { dismiss() }
@@ -4160,262 +4160,11 @@ private struct CloudAccountView: View {
             Divider()
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    if account.isLoggedIn {
-                        profileSection
-                    } else {
-                        loginSection
-                    }
-
-                    Divider()
-
-                    ahaTypeSection
-                }
-                .padding(18)
+                AhaKeyUserCenterContent()
+                    .padding(18)
             }
         }
-        .alert("云端账号", isPresented: Binding(
-            get: { account.alertMessage != nil },
-            set: { if !$0 { account.alertMessage = nil } }
-        )) {
-            Button("好", role: .cancel) { account.alertMessage = nil }
-        } message: {
-            Text(account.alertMessage ?? "")
-        }
-        .onAppear {
-            activateAhaKeyWindowForTextInput()
-            optimizer.refreshFromDisk()
-            if account.isLoggedIn {
-                account.refreshProfile()
-            } else {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                    activateAhaKeyWindowForTextInput()
-                    focusedLoginField = .phone
-                }
-            }
-        }
-    }
-
-    private var loginSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("登录后可使用 AhaType 云端大模型整理。")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-
-            TextField("手机号", text: $account.phone)
-                .textFieldStyle(.roundedBorder)
-                .focused($focusedLoginField, equals: .phone)
-                .onTapGesture {
-                    activateAhaKeyWindowForTextInput()
-                    focusedLoginField = .phone
-                }
-                .onSubmit { focusedLoginField = .password }
-
-            SecureField("密码", text: $account.password)
-                .textFieldStyle(.roundedBorder)
-                .focused($focusedLoginField, equals: .password)
-                .onTapGesture {
-                    activateAhaKeyWindowForTextInput()
-                    focusedLoginField = .password
-                }
-                .onSubmit { account.login() }
-
-            Toggle("记住密码", isOn: $account.rememberPassword)
-
-            HStack(spacing: 10) {
-                Button("登录") { account.login() }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(account.isBusy)
-                Button("注册") { account.register() }
-                    .buttonStyle(.bordered)
-                    .disabled(account.isBusy)
-            }
-
-            Text(account.statusMessage)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private var profileSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(account.profileSummary)
-                .font(.callout)
-                .textSelection(.enabled)
-
-            VStack(alignment: .leading, spacing: 8) {
-                quotaRow(title: "每日", value: account.quotaText("daily"))
-                quotaRow(title: "每周", value: account.quotaText("weekly"))
-                quotaRow(title: "每月", value: account.quotaText("monthly"))
-            }
-            .padding(12)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(Color(nsColor: .controlBackgroundColor))
-            )
-
-            HStack(spacing: 10) {
-                Button("刷新") { account.refreshProfile() }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(account.isBusy)
-                Button("切换账号") {
-                    account.prepareForRelogin()
-                    focusedLoginField = .phone
-                }
-                .buttonStyle(.bordered)
-                .disabled(account.isBusy)
-                Button("退出登录") { account.logout() }
-                    .buttonStyle(.bordered)
-                    .disabled(account.isBusy)
-            }
-
-            rechargeSection
-
-            HStack(spacing: 10) {
-                TextField("免费券兑换码", text: $account.couponCode)
-                    .textFieldStyle(.roundedBorder)
-                Button("兑换") { account.redeemCoupon() }
-                    .buttonStyle(.bordered)
-                    .disabled(account.isBusy)
-            }
-
-            Text(account.statusMessage)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private var rechargeSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("充值订阅")
-                .font(.callout.weight(.semibold))
-
-            HStack(spacing: 8) {
-                ForEach(CloudRechargePlan.allCases) { plan in
-                    Button {
-                        account.createWechatOrder(plan: plan)
-                    } label: {
-                        VStack(spacing: 3) {
-                            Text(plan.title)
-                                .font(.caption.weight(.semibold))
-                            Text(account.priceText(for: plan))
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                            Text(plan.subtitle)
-                                .font(.caption2)
-                                .foregroundStyle(.tertiary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(account.isBusy)
-                }
-            }
-
-            if let order = account.paymentOrder {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(alignment: .top, spacing: 12) {
-                        if let image = makeQRCodeImage(from: order.paymentURL) {
-                            Image(nsImage: image)
-                                .interpolation(.none)
-                                .resizable()
-                                .frame(width: 132, height: 132)
-                                .background(Color.white)
-                                .clipShape(RoundedRectangle(cornerRadius: 6))
-                        }
-
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("\(order.plan.title) · \(order.amountText)")
-                                .font(.caption.weight(.semibold))
-                            Text("微信扫码完成支付，支付成功后会自动刷新额度。")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Text("订单：\(order.outTradeNo)")
-                                .font(.caption2)
-                                .foregroundStyle(.tertiary)
-                                .textSelection(.enabled)
-                            Text("状态：\(order.status)")
-                                .font(.caption2)
-                                .foregroundStyle(.tertiary)
-                        }
-                    }
-
-                    HStack(spacing: 8) {
-                        Button("复制支付链接") {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(order.paymentURL, forType: .string)
-                        }
-                        .buttonStyle(.bordered)
-
-                        Button("刷新到账") {
-                            account.refreshCurrentPaymentOrder()
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(account.isBusy)
-
-                        Button("关闭订单") {
-                            account.clearPaymentOrder()
-                        }
-                        .buttonStyle(.bordered)
-                    }
-                }
-                .padding(12)
-                .background(
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(Color(nsColor: .controlBackgroundColor))
-                )
-            }
-        }
-    }
-
-    private var ahaTypeSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Toggle(isOn: Binding(
-                get: { optimizer.isEnabled },
-                set: { optimizer.setEnabled($0) }
-            )) {
-                Text("启用 AhaType 云端整理")
-                    .font(.callout.weight(.semibold))
-            }
-            .toggleStyle(.switch)
-
-            Text("开启后，macOS 原生语音转写完成后会先请求云端整理，再粘贴整理后的文本。未登录、过期或网络失败时会自动回退原始转写。")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            Text(optimizer.statusMessage)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            Text(optimizer.lastQuotaSummary)
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
-        }
-    }
-
-    private func quotaRow(title: String, value: String) -> some View {
-        HStack {
-            Text(title)
-                .font(.caption.weight(.semibold))
-            Spacer()
-            Text(value)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private func makeQRCodeImage(from text: String) -> NSImage? {
-        guard let data = text.data(using: .utf8),
-              let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
-        filter.setValue(data, forKey: "inputMessage")
-        filter.setValue("M", forKey: "inputCorrectionLevel")
-        guard let output = filter.outputImage else { return nil }
-        let scaled = output.transformed(by: CGAffineTransform(scaleX: 8, y: 8))
-        let representation = NSCIImageRep(ciImage: scaled)
-        let image = NSImage(size: representation.size)
-        image.addRepresentation(representation)
-        return image
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 }
 

@@ -63,6 +63,7 @@ struct AhakeySettingsTopBar: View {
 struct AhakeySettingsFlatSidebar: View {
     @ObservedObject var bleManager: AhaKeyBLEManager
     @Binding var selection: AhaKeySettingsTab
+    var onUserTap: (() -> Void)? = nil
 
     private static let items = AhaKeySettingsTab.allCases
 
@@ -86,7 +87,7 @@ struct AhakeySettingsFlatSidebar: View {
                 .padding(.horizontal, 12)
                 .padding(.bottom, 10)
 
-            AhakeySettingsSidebarUserCard()
+            AhakeySettingsSidebarUserCard(onTap: onUserTap)
                 .padding(.horizontal, 12)
                 .padding(.bottom, 16)
         }
@@ -125,16 +126,28 @@ struct AhakeySettingsDetailScaffold<Content: View>: View {
     let title: String
     let brandName: String
     var onSettingsTap: (() -> Void)? = nil
+    var onBack: (() -> Void)? = nil
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView(.vertical, showsIndicators: true) {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text(title)
-                        .font(AhakeySettingsTheme.pageTitleFont)
-                        .foregroundStyle(AhakeySettingsTheme.primaryText)
-                        .padding(.bottom, 4)
+                    VStack(alignment: .leading, spacing: 10) {
+                        if let onBack {
+                            Button(action: onBack) {
+                                Label("返回", systemImage: "chevron.left")
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(AhakeySettingsTheme.secondaryText)
+                            }
+                            .buttonStyle(.plain)
+                        }
+
+                        Text(title)
+                            .font(AhakeySettingsTheme.pageTitleFont)
+                            .foregroundStyle(AhakeySettingsTheme.primaryText)
+                    }
+                    .padding(.bottom, 4)
 
                     content()
                 }
@@ -248,9 +261,16 @@ struct AhakeyWrappedSettingsPane<Content: View>: View {
     let title: String
     let brandName: String
     var onSettingsTap: (() -> Void)? = nil
+    var onBack: (() -> Void)? = nil
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        AhakeySettingsDetailScaffold(title: title, brandName: brandName, onSettingsTap: onSettingsTap, content: content)
+        AhakeySettingsDetailScaffold(
+            title: title,
+            brandName: brandName,
+            onSettingsTap: onSettingsTap,
+            onBack: onBack,
+            content: content
+        )
     }
 }

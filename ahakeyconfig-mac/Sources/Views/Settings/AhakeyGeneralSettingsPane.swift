@@ -3,6 +3,7 @@ import SwiftUI
 struct AhakeyGeneralSettingsPane: View {
     @ObservedObject var bleManager: AhaKeyBLEManager
     var onClose: () -> Void
+    var onOpenUserCenter: (() -> Void)? = nil
 
     @StateObject private var cloudAccount = CloudAccountManager.shared
     @StateObject private var optimizer = AhaTypeTextOptimizer.shared
@@ -16,7 +17,7 @@ struct AhakeyGeneralSettingsPane: View {
     var body: some View {
         ScrollView(.vertical, showsIndicators: true) {
             VStack(alignment: .leading, spacing: 20) {
-                HStack {
+                VStack(alignment: .leading, spacing: 10) {
                     Button(action: onClose) {
                         Label("返回", systemImage: "chevron.left")
                             .font(.system(size: 12, weight: .medium))
@@ -24,16 +25,17 @@ struct AhakeyGeneralSettingsPane: View {
                     }
                     .buttonStyle(.plain)
 
-                    Spacer(minLength: 0)
-                }
+                    Text("通用设置")
+                        .font(AhakeySettingsTheme.pageTitleFont)
+                        .foregroundStyle(AhakeySettingsTheme.primaryText)
 
-                Text("通用设置")
-                    .font(AhakeySettingsTheme.pageTitleFont)
-                    .foregroundStyle(AhakeySettingsTheme.primaryText)
+                    Text("应用偏好与接入配置。账号登录请到侧栏左下「用户中心」。")
+                        .font(AhakeySettingsTheme.rowSubtitleFont)
+                        .foregroundStyle(AhakeySettingsTheme.secondaryText)
+                }
 
                 agentAPISection
                 ahaTypeSection
-                cloudAccountSection
                 bluetoothOwnerSection
             }
             .padding(.horizontal, AhakeySettingsTheme.contentPadding)
@@ -43,17 +45,6 @@ struct AhakeyGeneralSettingsPane: View {
         .onAppear {
             apiKeyDraft = AhakeyGeneralSettingsStore.agentAPIKey
             optimizer.refreshFromDisk()
-            if cloudAccount.isLoggedIn {
-                cloudAccount.refreshProfile()
-            }
-        }
-        .alert("云端账号", isPresented: Binding(
-            get: { cloudAccount.alertMessage != nil },
-            set: { if !$0 { cloudAccount.alertMessage = nil } }
-        )) {
-            Button("好", role: .cancel) { cloudAccount.alertMessage = nil }
-        } message: {
-            Text(cloudAccount.alertMessage ?? "")
         }
     }
 
@@ -124,66 +115,42 @@ struct AhakeyGeneralSettingsPane: View {
                 subtitle: "语音转写完成后先经云端整理再粘贴；失败时回退原始转写。",
                 isOn: Binding(
                     get: { optimizer.isEnabled },
-                    set: { optimizer.setEnabled($0) }
+                    set: { enabled in
+                        if enabled, !cloudAccount.isLoggedIn {
+                            onOpenUserCenter?()
+                            return
+                        }
+                        optimizer.setEnabled(enabled)
+                    }
                 )
             )
             AhakeySettingsCardDivider()
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text(optimizer.statusMessage)
                     .font(AhakeySettingsTheme.rowSubtitleFont)
                     .foregroundStyle(AhakeySettingsTheme.secondaryText)
                 Text(optimizer.lastQuotaSummary)
                     .font(.system(size: 11))
                     .foregroundStyle(AhakeySettingsTheme.tertiaryText)
+
+                if !cloudAccount.isLoggedIn {
+                    Button {
+                        onOpenUserCenter?()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text("去用户中心登录")
+                                .font(AhakeySettingsTheme.rowTitleFont)
+                            Image(systemName: "arrow.right")
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        .foregroundStyle(AhakeySettingsTheme.accentBlue)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 4)
+                }
             }
             .padding(.horizontal, AhakeySettingsTheme.rowPaddingH)
             .padding(.vertical, 12)
-        }
-    }
-
-    private var cloudAccountSection: some View {
-        AhakeySettingsCard(sectionTitle: "云端账号") {
-            if cloudAccount.isLoggedIn {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(cloudAccount.profileSummary)
-                        .font(AhakeySettingsTheme.rowSubtitleFont)
-                        .foregroundStyle(AhakeySettingsTheme.secondaryText)
-                        .textSelection(.enabled)
-
-                    HStack(spacing: 10) {
-                        Button("刷新额度") { cloudAccount.refreshProfile() }
-                            .buttonStyle(.bordered)
-                        Button("退出登录") { cloudAccount.logout() }
-                            .buttonStyle(.bordered)
-                    }
-                    .disabled(cloudAccount.isBusy)
-                }
-                .padding(.horizontal, AhakeySettingsTheme.rowPaddingH)
-                .padding(.vertical, 12)
-            } else {
-                VStack(alignment: .leading, spacing: 10) {
-                    TextField("手机号", text: $cloudAccount.phone)
-                        .textFieldStyle(.roundedBorder)
-                    SecureField("密码", text: $cloudAccount.password)
-                        .textFieldStyle(.roundedBorder)
-                    Toggle("记住密码", isOn: $cloudAccount.rememberPassword)
-                        .toggleStyle(.switch)
-
-                    HStack(spacing: 10) {
-                        Button("登录") { cloudAccount.login() }
-                            .buttonStyle(.borderedProminent)
-                        Button("注册") { cloudAccount.register() }
-                            .buttonStyle(.bordered)
-                    }
-                    .disabled(cloudAccount.isBusy)
-
-                    Text(cloudAccount.statusMessage)
-                        .font(AhakeySettingsTheme.rowSubtitleFont)
-                        .foregroundStyle(AhakeySettingsTheme.secondaryText)
-                }
-                .padding(.horizontal, AhakeySettingsTheme.rowPaddingH)
-                .padding(.vertical, 12)
-            }
         }
     }
 

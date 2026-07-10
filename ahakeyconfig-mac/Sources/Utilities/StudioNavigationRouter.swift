@@ -38,6 +38,10 @@ final class StudioNavigationRouter {
             userInfo: [StudioNavigationUserInfoKey.tab: tab.rawValue]
         )
     }
+
+    func openUserCenter() {
+        NotificationCenter.default.post(name: .ahaKeyOpenUserCenter, object: nil)
+    }
 }
 
 enum StudioNavigationUserInfoKey {
@@ -54,9 +58,10 @@ extension Notification.Name {
     static let ahaKeyStudioSelectPart = Notification.Name("lab.jawa.ahakeyconfig.studioSelectPart")
     static let ahaKeyStudioShowDeviceInfo = Notification.Name("lab.jawa.ahakeyconfig.studioShowDeviceInfo")
     static let ahaKeyReopenMainWindow = Notification.Name("lab.jawa.ahakeyconfig.reopenMainWindow")
+    static let ahaKeyOpenUserCenter = Notification.Name("lab.jawa.ahakeyconfig.openUserCenter")
 }
 
-/// 监听重新打开主窗口请求（主窗口已关闭时由 AppDelegate 触发）。
+/// 监听重新打开主窗口请求；并把 `openWindow` 注册到 AppDelegate，避免主窗口关闭后无人响应。
 struct MainWindowReopenHelper: View {
     @Environment(\.openWindow) private var openWindow
 
@@ -64,6 +69,11 @@ struct MainWindowReopenHelper: View {
         Color.clear
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)
+            .onAppear {
+                AppDelegate.registerOpenMainWindow { [openWindow] in
+                    openWindow(id: "main")
+                }
+            }
             .onReceive(NotificationCenter.default.publisher(for: .ahaKeyReopenMainWindow)) { _ in
                 openWindow(id: "main")
             }

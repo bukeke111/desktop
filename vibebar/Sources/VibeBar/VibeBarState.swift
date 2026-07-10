@@ -21,11 +21,23 @@ public final class VibeBarState: ObservableObject {
     @Published public var compactShowsPauseIndicator: Bool = true
     @Published public var compactRestingStateKind: VibeBarRestingStateKind = .auto
     @Published public var compactRightSlot: VibeBarRightSlotDisplay = .hidden
+    @Published public var compactLeftSlot: VibeBarLeftSlotDisplay = .statusLine
+    @Published public var compactLightStripEnabled: Bool = true
     @Published public var compactSessionCount: Int = 3
     /// Compact 左右槽宽度（与展开岛总宽对齐）。
     @Published public var compactSideWidth: CGFloat = 135
     /// 灵动岛壳层宽度（与设置同步）。
     @Published public var islandWidth: CGFloat = VibeBarIslandAppearanceSettings.islandWidth
+    /// 展开岛已启用模块（有序）。
+    @Published public var enabledExpandedModules: [VibeBarExpandedModule] = VibeBarExpandedModule.defaultEnabledOrder
+
+    /// Agent Command Center 运行态。
+    @Published public var agentStatus: VibeBarAgentStatus = .idle
+    @Published public var agentTaskTitle: String = ""
+    @Published public var agentProgress: Double = 0
+    @Published public var agentRunning: Bool = false
+    /// 来自 IDE hook 的原始态（0–8），nil 表示无有效实时态。
+    @Published public var liveIDEStateValue: Int? = nil
 
     /// 主 app 注入的回调：用户在灵动岛展开菜单里点 "打开主窗口" 时调用
     public var onOpenMainWindow: (() -> Void)?
@@ -34,6 +46,10 @@ public final class VibeBarState: ObservableObject {
     public var onOpenApprove: (() -> Void)?
     public var onOpenOLED: (() -> Void)?
     public var onOpenVoice: (() -> Void)?
+    public var onKeyRecord: (() -> Void)?
+    public var onKeyApprove: (() -> Void)?
+    public var onKeyReject: (() -> Void)?
+    public var onKeySwitch: (() -> Void)?
 
     /// 由 VibeBarController 注入：展开面板 hover / 收起。
     public var onIslandHoverChanged: ((Bool) -> Void)?

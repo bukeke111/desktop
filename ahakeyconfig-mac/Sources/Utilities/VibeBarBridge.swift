@@ -62,6 +62,7 @@ final class VibeBarBridge {
             .sink { [weak self] listening in
                 self?.state.voiceListening = listening
                 self?.syncAppearance()
+                self?.syncAgentStatus()
             }
             .store(in: &cancellables)
 
@@ -73,6 +74,7 @@ final class VibeBarBridge {
         .sink { [weak self] recording, longPress in
             self?.state.voiceRecording = recording || longPress
             self?.syncAppearance()
+            self?.syncAgentStatus()
         }
         .store(in: &cancellables)
 
@@ -82,8 +84,20 @@ final class VibeBarBridge {
             bleManager.$isConnected
         )
         .receive(on: RunLoop.main)
-        .sink { [weak self] _, _, _ in self?.syncAppearance() }
+        .sink { [weak self] _, running, _ in
+            self?.state.agentRunning = running
+            self?.syncAppearance()
+            self?.syncAgentStatus()
+        }
         .store(in: &cancellables)
+
+        bleManager.$liveIDEStateValue
+            .receive(on: RunLoop.main)
+            .sink { [weak self] value in
+                self?.state.liveIDEStateValue = value
+                self?.syncAgentStatus()
+            }
+            .store(in: &cancellables)
 
         NotificationCenter.default.publisher(for: VibeBarIslandAppearanceSettings.appearanceDidChangeNotification)
             .merge(with: NotificationCenter.default.publisher(for: .ahaKeyIslandAppearanceApplyRequested))
@@ -92,6 +106,7 @@ final class VibeBarBridge {
             .store(in: &cancellables)
 
         syncAppearance()
+        syncAgentStatus()
     }
 
     private func syncAppearance() {
@@ -103,5 +118,54 @@ final class VibeBarBridge {
             modePrimary: mode.name,
             connected: bleManager.isConnected
         )
+    }
+
+    private func syncAgentStatus() {
+        if state.voiceRecording {
+            state.agentStatus = .listening
+            state.agentTaskTitle = "Voice input active"
+            state.agentProgress = 0
+            return
+        }
+
+        if let raw = state.liveIDEStateValue, let ide = IDEState(rawValue: UInt8(clamping: raw)) {
+            switch ide {
+            case .permissionRequest:
+                state.agentStatus = .approval
+                state.agentTaskTitle = "Waiting for your confirm"
+                state.agentProgress = 0
+            case .preToolUse:
+                state.agentStatus = .coding
+                state.agentTaskTitle = "Generating changes"
+                state.agentProgress = 0.72
+            case .postToolUse, .userPromptSubmit, .notification:
+                state.agentStatus = .thinking
+                state.agentTaskTitle = "Analyzing context"
+                state.agentProgress = 0.4
+            case .taskCompleted:
+                state.agentStatus = .completed
+                state.agentTaskTitle = "Task finished"
+                state.agentProgress = 1
+            case .sessionStart:
+                state.agentStatus = .searching
+                state.agentTaskTitle = "Scanning project"
+                state.agentProgress = 0.5
+            case .stop, .sessionEnd:
+                state.agentStatus = .idle
+                state.agentTaskTitle = ""
+                state.agentProgress = 0
+            }
+            return
+        }
+
+        if state.agentRunning {
+            state.agentStatus = .thinking
+            state.agentTaskTitle = "Agent is running"
+            state.agentProgress = 0.3
+        } else {
+            state.agentStatus = .idle
+            state.agentTaskTitle = ""
+            state.agentProgress = 0
+        }
     }
 }
