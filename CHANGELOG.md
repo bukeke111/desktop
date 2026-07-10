@@ -32,7 +32,8 @@ VibeBar 灵动岛 Settings 与用户中心一轮产品化更新：信息架构�
 
 ### 仓库
 
-- 分支：`integrate/keke-vibebar-ui`。
+- 界面开发分支：`ui/develop`（由原 `integrate/keke-vibebar-ui` 改名）。
+- 版本说明：`docs/versioning.md`。
 
 ## v0.1.1-alpha — 2026-05-03
 
