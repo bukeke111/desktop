@@ -65,10 +65,6 @@ struct AhaKeyIslandKeyboardCanvasView: View {
                 .stroke(theme.innerBezelStroke, lineWidth: 1)
                 .padding(12)
 
-            VStack {
-                Spacer()
-            }
-
             // 螺丝挪到真正的"边角内侧" + 缩小直径 4.8 → 3.6：
             // 旧位置 (8,8)/(8,46) 会被按键灰底矩形和灯条/Key1 边线擦边或交叠。
             // 新位置每颗距离灯条/按键灰底/Key 边都留出 ≥ 3 个基线单位。
@@ -188,27 +184,26 @@ struct AhaKeyIslandKeyboardCanvasView: View {
     @ViewBuilder
     private func ledBarButton(width: CGFloat, height: CGFloat) -> some View {
         let part = AhaKeyStudioPart.lightBar
-        let rect = frame(isGen2 ? 14.0 : 13.0, 4.5, isGen2 ? 52.0 : 53.5, isGen2 ? 10.8 : 8.6, width: width, height: height)
+        let rect = frame(
+            isGen2 ? layout.lightBarXGen2 : layout.lightBarX1,
+            4.5,
+            isGen2 ? layout.lightBarWGen2 : layout.lightBarWX1,
+            isGen2 ? 10.8 : 8.6,
+            width: width,
+            height: height
+        )
 
         if isGen2 {
             Button {
                 onSelect(part)
             } label: {
-                VStack(spacing: rect.height * 0.1) {
-                    Text("灯条")
-                        .font(.system(size: max(rect.height * 0.14, 10), weight: .semibold))
-                        .foregroundStyle(theme.partLabelColor)
-                        .frame(maxWidth: .infinity, alignment: .center)
-
-                    OceanLightPreviewView(config: oceanLightConfig, rowCount: 3, ledsPerRow: 14)
-                        .frame(height: rect.height * 0.62)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(theme.ledSlotFill)
-                        )
-                }
-                .frame(width: rect.width, height: rect.height)
-                .modifier(hotspotChrome(part: part))
+                OceanLightPreviewView(config: oceanLightConfig, rowCount: 3, ledsPerRow: 14)
+                    .frame(width: rect.width, height: rect.height)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(theme.ledSlotFill)
+                    )
+                    .modifier(hotspotChrome(part: part))
             }
             .buttonStyle(.plain)
             .position(x: rect.midX, y: rect.midY)
@@ -239,29 +234,21 @@ struct AhaKeyIslandKeyboardCanvasView: View {
         return Button {
             onSelect(part)
         } label: {
-            VStack(spacing: rect.height * 0.12) {
-                Text("灯条")
-                    .font(.system(size: max(rect.height * 0.18, 10), weight: .semibold))
-                    .foregroundStyle(theme.partLabelColor)
-                    .frame(maxWidth: .infinity, alignment: .center)
-
-                TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
-                    let colors = ledColors(effect: effect, time: context.date.timeIntervalSince1970, count: 10, baseColor: baseColor)
-                    ZStack(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(theme.ledSlotFill)
-                        HStack(spacing: rect.width * 0.026) {
-                            ForEach(0..<10, id: \.self) { index in
-                                Capsule()
-                                    .fill(colors[index])
-                                    .frame(width: rect.width * 0.072, height: rect.height * 0.26)
-                                    .shadow(color: colors[index].opacity(0.65), radius: 2.5)
-                            }
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+                let colors = ledColors(effect: effect, time: context.date.timeIntervalSince1970, count: 10, baseColor: baseColor)
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(theme.ledSlotFill)
+                    HStack(spacing: rect.width * 0.026) {
+                        ForEach(0..<10, id: \.self) { index in
+                            Capsule()
+                                .fill(colors[index])
+                                .frame(width: rect.width * 0.072, height: rect.height * 0.42)
+                                .shadow(color: colors[index].opacity(0.65), radius: 2.5)
                         }
-                        .padding(.horizontal, rect.width * 0.04)
-                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(height: rect.height * 0.48)
+                    .padding(.horizontal, rect.width * 0.04)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             .frame(width: rect.width, height: rect.height)
@@ -273,7 +260,7 @@ struct AhaKeyIslandKeyboardCanvasView: View {
 
     private func oledButton(width: CGFloat, height: CGFloat) -> some View {
         let part = AhaKeyStudioPart.oledDisplay
-        let rect = frame(71.2, 7.7, 24.2, 13.4, width: width, height: height)
+        let rect = frame(layout.oledX, 7.7, layout.oledW, 13.4, width: width, height: height)
         return Button {
             onSelect(part)
         } label: {
@@ -460,7 +447,7 @@ struct AhaKeyIslandKeyboardCanvasView: View {
     private func magneticBaseButton(width: CGFloat, height: CGFloat) -> some View {
         let part = AhaKeyStudioPart.magneticPort
         // 圆角正方形磁吸槽，吸附模块后与单键同高、控件更大
-        let side: CGFloat = 20.0
+        let side = layout.magneticSide
         let rect = frame(layout.magneticPortX, 27.8, side, side, width: width, height: height)
         let baseSize = min(rect.width, rect.height)
 

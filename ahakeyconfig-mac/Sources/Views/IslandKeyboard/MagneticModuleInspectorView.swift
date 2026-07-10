@@ -3,6 +3,7 @@ import SwiftUI
 struct MagneticModuleInspectorView: View {
     @Binding var moduleState: MagneticModuleState
     var onToggleVirtualSwitch: (() -> Void)?
+    var isEmbedded: Bool = true
 
     @State private var lockedModuleHint: MagneticModuleType?
 
@@ -10,88 +11,60 @@ struct MagneticModuleInspectorView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            GroupBox("磁吸模块") {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("磁吸底座默认为空槽。拨杆免费可用；摇杆、旋钮、滚轮、十字键需购买解锁（测试阶段已全部解锁）。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-
-                    if !moduleState.isConnected {
-                        HStack(spacing: 8) {
-                            Image(systemName: "square.dashed")
-                                .foregroundStyle(.secondary)
-                            Text("当前为空槽，请从下方选择要吸附的模块。")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(10)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8)
-                                .fill(Color.primary.opacity(0.04))
-                        )
+            InspectorSection(title: "磁吸模块", isEmbedded: isEmbedded) {
+                if !moduleState.isConnected {
+                    HStack(spacing: 8) {
+                        Image(systemName: "square.dashed")
+                            .foregroundStyle(.secondary)
+                        Text("当前为空槽，请从下方选择要吸附的模块。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
-
-                    LazyVGrid(columns: columns, spacing: 8) {
-                        ForEach(MagneticModuleType.attachableCases) { module in
-                            moduleCard(module)
-                        }
-                    }
-
-                    if !MagneticModuleUnlockStore.previewAssumeAllPurchased,
-                       !MagneticModuleUnlockStore.lockedPurchasableModules().isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("未解锁套件")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                            ForEach(MagneticModuleUnlockStore.lockedPurchasableModules()) { module in
-                                HStack(spacing: 8) {
-                                    Image(systemName: "lock.fill")
-                                        .font(.caption)
-                                        .foregroundStyle(.orange)
-                                    Text(module.title)
-                                        .font(.caption)
-                                    Spacer()
-                                    Text("需购买")
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                        .padding(10)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8)
-                                .fill(Color.orange.opacity(0.08))
-                        )
-                    }
-
-                    Button {
-                        moduleState.attachedType = .none
-                    } label: {
-                        Label("清空磁吸槽", systemImage: "xmark.circle")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(!moduleState.isConnected)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(Color.primary.opacity(0.04))
+                    )
                 }
-                .padding(.top, 4)
+
+                LazyVGrid(columns: columns, spacing: 8) {
+                    ForEach(MagneticModuleType.attachableCases) { module in
+                        moduleCard(module)
+                    }
+                }
+
+                Button {
+                    moduleState.attachedType = .none
+                } label: {
+                    Label("清空磁吸槽", systemImage: "xmark.circle")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .disabled(!moduleState.isConnected)
             }
 
             if moduleState.isConnected {
                 moduleControls
             }
 
-            GroupBox("通信状态") {
-                HStack(spacing: 8) {
-                    Circle()
-                        .fill(Color.orange)
-                        .frame(width: 8, height: 8)
-                    Text("等待固件 0x95 联调")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+            if !MagneticModuleUnlockStore.previewAssumeAllPurchased,
+               !MagneticModuleUnlockStore.lockedPurchasableModules().isEmpty {
+                InspectorSection(title: "未解锁套件", isEmbedded: isEmbedded) {
+                    ForEach(MagneticModuleUnlockStore.lockedPurchasableModules()) { module in
+                        HStack(spacing: 8) {
+                            Image(systemName: "lock.fill")
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                            Text(module.title)
+                                .font(.caption)
+                            Spacer()
+                            Text("需购买")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 2)
             }
         }
         .alert(item: $lockedModuleHint) { module in
@@ -171,7 +144,7 @@ struct MagneticModuleInspectorView: View {
 
     @ViewBuilder
     private var moduleControls: some View {
-        GroupBox("\(moduleState.attachedType.title) 模拟") {
+        InspectorSection(title: "\(moduleState.attachedType.title) 模拟", isEmbedded: isEmbedded) {
             switch moduleState.attachedType {
             case .none:
                 EmptyView()
@@ -191,12 +164,21 @@ struct MagneticModuleInspectorView: View {
 
     private var toggleControls: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker("档位", selection: $moduleState.togglePosition) {
-                Text("自动批准").tag(0)
-                Text("手动批准").tag(1)
-                Text("中间档").tag(2)
+            HStack(spacing: 8) {
+                Text("档位")
+                    .font(.callout)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 4)
+                Picker("", selection: $moduleState.togglePosition) {
+                    Text("自动批准").tag(0)
+                    Text("手动批准").tag(1)
+                    Text("中间档").tag(2)
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .frame(maxWidth: 120, alignment: .trailing)
             }
-            .pickerStyle(.segmented)
             Text("当前：\(moduleState.toggleTitle)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -205,6 +187,7 @@ struct MagneticModuleInspectorView: View {
                     onToggleVirtualSwitch()
                 }
                 .buttonStyle(.bordered)
+                .controlSize(.small)
             }
         }
         .padding(.top, 4)
@@ -233,9 +216,8 @@ struct MagneticModuleInspectorView: View {
     private var scrollControls: some View {
         VStack(alignment: .leading, spacing: 8) {
             Stepper("滚动增量：\(moduleState.scrollDelta)", value: $moduleState.scrollDelta, in: -999...999)
-            Text("在触控板上滚动可模拟滚轮输入（UI 占位）")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Button("归零") { moduleState.scrollDelta = 0 }
+                .buttonStyle(.borderless)
         }
         .padding(.top, 4)
     }
@@ -372,49 +354,50 @@ struct MagneticModuleSummaryView: View {
 struct OceanLightInspectorView: View {
     @Binding var config: OceanLightConfig
     var onApply: (() -> Void)?
+    var isEmbedded: Bool = true
+
+    @State private var showMoreOcean = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            GroupBox("电子海洋灯效") {
-                VStack(alignment: .leading, spacing: 12) {
-                    Toggle("灯效总开关", isOn: $config.powerSwitchEnabled)
-                    Toggle("IMU 重力联动", isOn: $config.imuEnabled)
-                    HStack {
-                        Text("亮度")
-                        Slider(value: $config.brightness, in: 0.1...1)
-                        Text("\(Int(config.brightness * 100))%")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                            .frame(width: 36, alignment: .trailing)
-                    }
+            InspectorSection(title: "灯效配置", isEmbedded: isEmbedded) {
+                Toggle("灯效总开关", isOn: $config.powerSwitchEnabled)
+                HStack {
+                    Text("亮度")
+                    Slider(value: $config.brightness, in: 0.1...1)
+                    Text("\(Int(config.brightness * 100))%")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .frame(width: 36, alignment: .trailing)
                 }
-                .padding(.top, 4)
-            }
 
-            GroupBox("预设（10 种）") {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 8)], spacing: 8) {
+                Text("预设（10 种）")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(isEmbedded ? AhaKeyStudioEmbeddedTheme.secondaryText : .secondary)
+
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 8)], spacing: 8) {
                     ForEach(OceanLightPreset.all) { preset in
                         presetCard(preset)
                     }
                 }
-                .padding(.top, 4)
             }
 
-            GroupBox("文字轮播") {
-                VStack(alignment: .leading, spacing: 8) {
-                    TextField("输入轮播文字（最多 48 字符）", text: $config.marqueeText)
-                        .textFieldStyle(.roundedBorder)
-                    Text("将通过 BLE 0x98 发送到固件（占位）。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+            AhaKeyStudioDisclosureSection(
+                title: "更多海洋灯",
+                subtitle: "IMU、文字轮播与占位下发",
+                isEmbedded: isEmbedded,
+                isExpanded: $showMoreOcean
+            ) {
+                Toggle("IMU 重力联动", isOn: $config.imuEnabled)
+
+                TextField("输入轮播文字（最多 48 字符）", text: $config.marqueeText)
+                    .textFieldStyle(.roundedBorder)
+
+                if let onApply {
+                    Button("应用到设备（占位）") { onApply() }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!config.powerSwitchEnabled)
                 }
-                .padding(.top, 4)
-            }
-
-            if let onApply {
-                Button("应用到设备（占位）") { onApply() }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!config.powerSwitchEnabled)
             }
         }
     }
@@ -439,7 +422,7 @@ struct OceanLightInspectorView: View {
                     .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
+            .padding(8)
             .background(
                 RoundedRectangle(cornerRadius: 10)
                     .fill(selected ? Color.accentColor.opacity(0.14) : Color(nsColor: .controlBackgroundColor))

@@ -39,6 +39,15 @@ final class StudioNavigationRouter {
         )
     }
 
+    /// 打开左下角「我的设备」详情页。
+    func openDeviceManagement(showDetail: Bool = true) {
+        NotificationCenter.default.post(
+            name: .ahaKeyOpenMyDevices,
+            object: nil,
+            userInfo: [StudioNavigationUserInfoKey.openDeviceDetail: showDetail]
+        )
+    }
+
     func openUserCenter() {
         NotificationCenter.default.post(name: .ahaKeyOpenUserCenter, object: nil)
     }
@@ -50,6 +59,7 @@ enum StudioNavigationUserInfoKey {
     static let part = "part"
     static let workbenchTab = "workbenchTab"
     static let keyRole = "keyRole"
+    static let openDeviceDetail = "openDeviceDetail"
 }
 
 extension Notification.Name {
@@ -59,6 +69,7 @@ extension Notification.Name {
     static let ahaKeyStudioShowDeviceInfo = Notification.Name("lab.jawa.ahakeyconfig.studioShowDeviceInfo")
     static let ahaKeyReopenMainWindow = Notification.Name("lab.jawa.ahakeyconfig.reopenMainWindow")
     static let ahaKeyOpenUserCenter = Notification.Name("lab.jawa.ahakeyconfig.openUserCenter")
+    static let ahaKeyOpenMyDevices = Notification.Name("lab.jawa.ahakeyconfig.openMyDevices")
 }
 
 /// 监听重新打开主窗口请求；并把 `openWindow` 注册到 AppDelegate，避免主窗口关闭后无人响应。

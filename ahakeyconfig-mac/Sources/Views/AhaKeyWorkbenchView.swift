@@ -181,7 +181,11 @@ struct AhaKeyWorkbenchView: View {
         case .voiceAgent:
             selectedTab = .agentMode
         case .device:
-            selectedTab = .deviceSystem
+            if embeddedInSettings {
+                StudioNavigationRouter.shared.openDeviceManagement(showDetail: true)
+            } else {
+                selectedTab = .deviceSystem
+            }
         case .approve:
             selectedTab = .keyConfig
             selectedKeyRole = .approve
@@ -219,9 +223,13 @@ struct AhaKeyWorkbenchView: View {
                     agentRightPanel
                 }
             case .deviceSystem:
-                ScrollView {
-                    DeviceInfoView(bleManager: bleManager)
-                        .padding(16)
+                if embeddedInSettings {
+                    deviceSystemSettingsRedirect
+                } else {
+                    ScrollView {
+                        DeviceInfoView(bleManager: bleManager)
+                            .padding(16)
+                    }
                 }
             }
         }
@@ -229,6 +237,33 @@ struct AhaKeyWorkbenchView: View {
         .transaction { transaction in
             transaction.animation = nil
             transaction.disablesAnimations = true
+        }
+    }
+
+    private var deviceSystemSettingsRedirect: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("设备与系统已迁至「我的设备」")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(textPrimary)
+            Text("改名、蓝牙占用、设备信息与 Agent 系统控制请到左侧底部「我的设备」查看。")
+                .font(.system(size: 13))
+                .foregroundStyle(textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("打开我的设备") {
+                StudioNavigationRouter.shared.openDeviceManagement(showDetail: true)
+            }
+            .buttonStyle(.borderedProminent)
+            Spacer(minLength: 0)
+        }
+        .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func openDeviceSystem() {
+        if embeddedInSettings {
+            StudioNavigationRouter.shared.openDeviceManagement(showDetail: true)
+        } else {
+            selectedTab = .deviceSystem
         }
     }
 
@@ -428,7 +463,7 @@ struct AhaKeyWorkbenchView: View {
             .buttonStyle(.plain)
 
             Button {
-                selectedTab = .deviceSystem
+                openDeviceSystem()
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "gearshape")
@@ -1059,7 +1094,7 @@ struct AhaKeyWorkbenchView: View {
 
                 Spacer(minLength: 0)
 
-                Button("修改") { selectedTab = .deviceSystem }
+                Button("修改") { openDeviceSystem() }
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(textSecondary)
                     .padding(.horizontal, 10)
@@ -1094,7 +1129,7 @@ struct AhaKeyWorkbenchView: View {
 
                 Spacer(minLength: 0)
 
-                Button("重新验证") { selectedTab = .deviceSystem }
+                Button("重新验证") { openDeviceSystem() }
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(textSecondary)
                     .padding(.horizontal, 10)
@@ -1234,7 +1269,7 @@ struct AhaKeyWorkbenchView: View {
     private var agentActionButtons: some View {
         HStack(spacing: 12) {
             Button {
-                selectedTab = .deviceSystem
+                openDeviceSystem()
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "doc.text")

@@ -64,6 +64,7 @@ struct AhakeySettingsFlatSidebar: View {
     @ObservedObject var bleManager: AhaKeyBLEManager
     @Binding var selection: AhaKeySettingsTab
     var onUserTap: (() -> Void)? = nil
+    var onDeviceTap: (() -> Void)? = nil
 
     private static let items = AhaKeySettingsTab.allCases
 
@@ -83,9 +84,16 @@ struct AhakeySettingsFlatSidebar: View {
 
             Spacer(minLength: 0)
 
-            AhakeySettingsSidebarDeviceCard(bleManager: bleManager)
-                .padding(.horizontal, 12)
-                .padding(.bottom, 10)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("我的设备")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(AhakeySettingsTheme.tertiaryText)
+                    .padding(.horizontal, 4)
+
+                AhakeySettingsSidebarDeviceCard(bleManager: bleManager, onTap: onDeviceTap)
+            }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 10)
 
             AhakeySettingsSidebarUserCard(onTap: onUserTap)
                 .padding(.horizontal, 12)

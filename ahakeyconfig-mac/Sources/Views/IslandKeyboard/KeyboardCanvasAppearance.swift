@@ -34,6 +34,13 @@ struct KeyboardCanvasLayout {
     let keyTrackCenterX1: CGFloat
     let keyTrackWidthX1: CGFloat
     let magneticPortX: CGFloat
+    let magneticSide: CGFloat
+    let oledX: CGFloat
+    let oledW: CGFloat
+    let lightBarXGen2: CGFloat
+    let lightBarWGen2: CGFloat
+    let lightBarX1: CGFloat
+    let lightBarWX1: CGFloat
 
     var aspectRatio: CGFloat { baseWidth / baseHeight }
 
@@ -56,7 +63,14 @@ struct KeyboardCanvasLayout {
         keyTrackWidthGen2: 72,
         keyTrackCenterX1: 43.8,
         keyTrackWidthX1: 67,
-        magneticPortX: 75.5
+        magneticPortX: 75.5,
+        magneticSide: 20,
+        oledX: 71.3,
+        oledW: 24.2,
+        lightBarXGen2: 9.5,
+        lightBarWGen2: 56.5,
+        lightBarX1: 10.2,
+        lightBarWX1: 56.3
     )
 
     /// Extra horizontal span so Key4 and the magnetic port do not overlap in the expanded island.
@@ -68,7 +82,14 @@ struct KeyboardCanvasLayout {
         keyTrackWidthGen2: 66,
         keyTrackCenterX1: 43.8,
         keyTrackWidthX1: 67,
-        magneticPortX: 88.0
+        magneticPortX: 88.0,
+        magneticSide: 20,
+        oledX: 83.8,
+        oledW: 24.2,
+        lightBarXGen2: 9.5,
+        lightBarWGen2: 68.0,
+        lightBarX1: 10.2,
+        lightBarWX1: 56.3
     )
 }
 

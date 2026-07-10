@@ -9,7 +9,10 @@ struct AhaKeySettingsRootView: View {
     @State private var dynamicIslandRoute: AhaKeyDynamicIslandSettingsRoute = .root
     @State private var voiceShowsAdvanced = false
     @State private var showsGeneralSettings = false
+    @State private var showsPluginMarket = false
     @State private var showsUserCenter = false
+    @State private var showsMyDevices = false
+    @State private var showsDeviceDetail = false
 
     private let brandName = "AhaKey"
 
@@ -18,16 +21,20 @@ struct AhaKeySettingsRootView: View {
             AhakeySettingsFlatSidebar(
                 bleManager: bleManager,
                 selection: $selectedTab,
-                onUserTap: openUserCenter
+                onUserTap: openUserCenter,
+                onDeviceTap: { openMyDevices() }
             )
             .onChange(of: selectedTab) { _ in
                 showsGeneralSettings = false
+                showsPluginMarket = false
                 showsUserCenter = false
+                showsMyDevices = false
+                showsDeviceDetail = false
             }
         } detail: {
             VStack(spacing: 0) {
                 AhakeySettingsGlobalTopBar(
-                    brandName: brandName,
+                    onPluginMarketTap: openPluginMarket,
                     onSettingsTap: openGeneralSettings
                 )
                 detailView
@@ -43,11 +50,18 @@ struct AhaKeySettingsRootView: View {
                let tab = AhaKeySettingsTab(rawValue: raw) {
                 selectedTab = tab
                 showsGeneralSettings = false
+                showsPluginMarket = false
                 showsUserCenter = false
+                showsMyDevices = false
+                showsDeviceDetail = false
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .ahaKeyOpenUserCenter)) { _ in
             openUserCenter()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .ahaKeyOpenMyDevices)) { notification in
+            let openDetail = (notification.userInfo?[StudioNavigationUserInfoKey.openDeviceDetail] as? Bool) ?? true
+            openMyDevices(showDetail: openDetail)
         }
     }
 
@@ -55,11 +69,19 @@ struct AhaKeySettingsRootView: View {
     private var detailView: some View {
         if showsUserCenter {
             AhaKeyUserCenterPane(onClose: { showsUserCenter = false })
+        } else if showsPluginMarket {
+            AhakeyPluginMarketPlaceholderPane(onClose: { showsPluginMarket = false })
         } else if showsGeneralSettings {
             AhakeyGeneralSettingsPane(
                 bleManager: bleManager,
                 onClose: { showsGeneralSettings = false },
                 onOpenUserCenter: openUserCenter
+            )
+        } else if showsMyDevices {
+            AhaKeyDeviceManagementPane(
+                bleManager: bleManager,
+                showsDetail: $showsDeviceDetail,
+                onClose: closeMyDevices
             )
         } else {
             switch selectedTab {
@@ -81,12 +103,39 @@ struct AhaKeySettingsRootView: View {
 
     private func openUserCenter() {
         showsGeneralSettings = false
+        showsPluginMarket = false
+        showsMyDevices = false
+        showsDeviceDetail = false
         showsUserCenter = true
     }
 
     private func openGeneralSettings() {
         showsUserCenter = false
+        showsPluginMarket = false
+        showsMyDevices = false
+        showsDeviceDetail = false
         showsGeneralSettings = true
+    }
+
+    private func openPluginMarket() {
+        showsUserCenter = false
+        showsGeneralSettings = false
+        showsMyDevices = false
+        showsDeviceDetail = false
+        showsPluginMarket = true
+    }
+
+    private func openMyDevices(showDetail: Bool = true) {
+        showsGeneralSettings = false
+        showsPluginMarket = false
+        showsUserCenter = false
+        showsMyDevices = true
+        showsDeviceDetail = showDetail
+    }
+
+    private func closeMyDevices() {
+        showsMyDevices = false
+        showsDeviceDetail = false
     }
 
     private func handleStudioNavigation(_ notification: Notification) {
@@ -94,13 +143,20 @@ struct AhaKeySettingsRootView: View {
               let section = StudioNavigationSection(rawValue: raw) else { return }
 
         showsGeneralSettings = false
+        showsPluginMarket = false
         showsUserCenter = false
 
         switch section {
         case .voiceAgent, .approve, .voice:
+            showsMyDevices = false
+            showsDeviceDetail = false
             selectedTab = .agent
-        case .device, .oled:
+        case .oled:
+            showsMyDevices = false
+            showsDeviceDetail = false
             selectedTab = .hardware
+        case .device:
+            openMyDevices(showDetail: true)
         }
 
         if let partRaw = notification.userInfo?[StudioNavigationUserInfoKey.part] as? String,
@@ -110,10 +166,6 @@ struct AhaKeySettingsRootView: View {
                 object: nil,
                 userInfo: [StudioNavigationUserInfoKey.part: part.rawValue]
             )
-        }
-
-        if selectedTab == .hardware, section == .device {
-            NotificationCenter.default.post(name: .ahaKeyStudioShowDeviceInfo, object: nil)
         }
     }
 }

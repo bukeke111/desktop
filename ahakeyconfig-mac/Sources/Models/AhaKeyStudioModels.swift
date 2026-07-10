@@ -176,6 +176,25 @@ enum AhaKeyStudioPart: String, CaseIterable, Codable, Identifiable {
     }
 
     var isKey: Bool { keyRole != nil }
+
+    /// 当前代际在画布 / 右侧 Tab 中可见的部件（与热区一致）。
+    static func visibleParts(for generation: DeviceGeneration) -> [AhaKeyStudioPart] {
+        switch generation {
+        case .gen2:
+            return [.lightBar, .oledDisplay, .key1, .key2, .key3, .key4, .magneticPort]
+        case .x1:
+            return [.lightBar, .oledDisplay, .key1, .key2, .key3, .key4, .toggleSwitch]
+        }
+    }
+
+    /// Tab 上更短的标签（窄 Inspector 用）。
+    var tabTitle: String {
+        switch self {
+        case .oledDisplay: "LCD"
+        case .magneticPort: "磁吸"
+        default: title
+        }
+    }
 }
 
 enum AhaKeyKeyRole: Int, CaseIterable, Codable, Identifiable {

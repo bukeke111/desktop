@@ -25,7 +25,7 @@ struct AhakeyGeneralSettingsPane: View {
                     }
                     .buttonStyle(.plain)
 
-                    Text("通用设置")
+                    Text("偏好配置")
                         .font(AhakeySettingsTheme.pageTitleFont)
                         .foregroundStyle(AhakeySettingsTheme.primaryText)
 

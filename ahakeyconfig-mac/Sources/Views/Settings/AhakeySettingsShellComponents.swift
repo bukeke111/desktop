@@ -13,52 +13,60 @@ struct AhakeySettingsBrandHeader: View {
 
 struct AhakeySettingsSidebarDeviceCard: View {
     @ObservedObject var bleManager: AhaKeyBLEManager
+    var onTap: (() -> Void)? = nil
 
     private var isConnected: Bool { bleManager.isConnected }
 
     var body: some View {
-        HStack(spacing: 10) {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(AhakeySettingsTheme.controlFill)
-                .frame(width: 44, height: 44)
-                .overlay(
-                    Image(systemName: "keyboard")
-                        .font(.system(size: 18))
-                        .foregroundStyle(AhakeySettingsTheme.secondaryText)
-                )
+        Button {
+            onTap?()
+        } label: {
+            HStack(spacing: 10) {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(AhakeySettingsTheme.controlFill)
+                    .frame(width: 44, height: 44)
+                    .overlay(
+                        Image(systemName: "keyboard")
+                            .font(.system(size: 18))
+                            .foregroundStyle(AhakeySettingsTheme.secondaryText)
+                    )
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(bleManager.deviceName ?? "AhaKey Mini")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(AhakeySettingsTheme.primaryText)
-                    .lineLimit(1)
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(isConnected ? Color.green : Color.orange)
-                        .frame(width: 7, height: 7)
-                    Text(isConnected ? "已连接" : "未连接")
-                        .font(.system(size: 11))
-                        .foregroundStyle(AhakeySettingsTheme.secondaryText)
-                    Image(systemName: "battery.75percent")
-                        .font(.system(size: 11))
-                        .foregroundStyle(AhakeySettingsTheme.secondaryText)
-                    Text(isConnected ? "\(bleManager.batteryLevel)%" : "—")
-                        .font(.system(size: 11))
-                        .foregroundStyle(AhakeySettingsTheme.secondaryText)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(bleManager.deviceName ?? "AhaKey Mini")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(AhakeySettingsTheme.primaryText)
+                        .lineLimit(1)
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(isConnected ? Color.green : Color.orange)
+                            .frame(width: 7, height: 7)
+                        Text(isConnected ? "已连接" : "未连接")
+                            .font(.system(size: 11))
+                            .foregroundStyle(AhakeySettingsTheme.secondaryText)
+                        Image(systemName: "battery.75percent")
+                            .font(.system(size: 11))
+                            .foregroundStyle(AhakeySettingsTheme.secondaryText)
+                        Text(isConnected ? "\(bleManager.batteryLevel)%" : "—")
+                            .font(.system(size: 11))
+                            .foregroundStyle(AhakeySettingsTheme.secondaryText)
+                    }
                 }
+
+                Spacer(minLength: 0)
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(AhakeySettingsTheme.tertiaryText)
             }
-
-            Spacer(minLength: 0)
-
-            Image(systemName: "chevron.right")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(AhakeySettingsTheme.tertiaryText)
+            .padding(10)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(AhakeySettingsTheme.controlFill)
+            )
         }
-        .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(AhakeySettingsTheme.controlFill)
-        )
+        .buttonStyle(.plain)
+        .disabled(onTap == nil)
+        .help("打开我的设备")
     }
 }
 
@@ -111,26 +119,29 @@ struct AhakeySettingsSidebarUserCard: View {
     }
 }
 
-// MARK: - Global top chrome (AhaKey + 快捷图标，取代原设备状态栏)
+// MARK: - Global top chrome（右侧功能入口，无品牌字）
 
 struct AhakeySettingsGlobalTopBar: View {
-    var brandName: String = "AhaKey"
+    var onPluginMarketTap: (() -> Void)? = nil
     var onSettingsTap: (() -> Void)? = nil
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 10) {
             Spacer(minLength: 0)
-            Text(brandName)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(AhakeySettingsTheme.primaryText)
 
-            HStack(spacing: 16) {
-                topBarButton("gearshape", action: onSettingsTap)
-                topBarIcon("bag")
-            }
+            topBarLabeledButton(
+                title: "插件市场",
+                systemImage: "bag",
+                action: onPluginMarketTap
+            )
+            topBarLabeledButton(
+                title: "偏好配置",
+                systemImage: "gearshape",
+                action: onSettingsTap
+            )
         }
         .padding(.horizontal, AhakeySettingsTheme.contentPadding)
-        .padding(.vertical, 14)
+        .padding(.vertical, 12)
         .background(AhakeySettingsTheme.sidebarBackground)
         .overlay(alignment: .bottom) {
             Rectangle()
@@ -139,22 +150,34 @@ struct AhakeySettingsGlobalTopBar: View {
         }
     }
 
-    private func topBarIcon(_ name: String) -> some View {
-        Image(systemName: name)
-            .font(.system(size: 15, weight: .medium))
-            .foregroundStyle(AhakeySettingsTheme.secondaryText)
-            .frame(width: 22, height: 22)
-    }
-
     @ViewBuilder
-    private func topBarButton(_ name: String, action: (() -> Void)?) -> some View {
+    private func topBarLabeledButton(
+        title: String,
+        systemImage: String,
+        action: (() -> Void)?
+    ) -> some View {
+        let label = HStack(spacing: 6) {
+            Image(systemName: systemImage)
+                .font(.system(size: 14, weight: .semibold))
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+        }
+        .foregroundStyle(AhakeySettingsTheme.primaryText)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(AhakeySettingsTheme.controlFill)
+        )
+
         if let action {
-            Button(action: action) {
-                topBarIcon(name)
-            }
-            .buttonStyle(.plain)
+            Button(action: action) { label }
+                .buttonStyle(.plain)
+                .help(title)
         } else {
-            topBarIcon(name)
+            label
+                .opacity(0.55)
+                .help(title)
         }
     }
 }
