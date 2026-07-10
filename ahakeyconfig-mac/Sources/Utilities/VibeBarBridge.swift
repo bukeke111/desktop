@@ -7,6 +7,7 @@ import VibeBar
 final class VibeBarBridge {
     let state = VibeBarState()
     private var cancellables = Set<AnyCancellable>()
+    private weak var bleManager: AhaKeyBLEManager?
 
     func attach(
         bleManager: AhaKeyBLEManager,
@@ -14,12 +15,15 @@ final class VibeBarBridge {
         nativeSpeech: NativeSpeechTranscriptionService = .shared,
         onOpenMainWindow: @escaping () -> Void
     ) {
+        self.bleManager = bleManager
         state.onOpenMainWindow = onOpenMainWindow
 
-        // BLE
         bleManager.$isConnected
             .receive(on: RunLoop.main)
-            .sink { [weak self] in self?.state.keyboardConnected = $0 }
+            .sink { [weak self] connected in
+                self?.state.keyboardConnected = connected
+                self?.syncAppearance()
+            }
             .store(in: &cancellables)
 
         bleManager.$batteryLevel
@@ -32,7 +36,6 @@ final class VibeBarBridge {
             .sink { [weak self] in self?.state.deviceName = $0 }
             .store(in: &cancellables)
 
-        // Lever: switchState == 0 即 auto；优先采用 agent 缓存（agent 占用 BLE 时主 app 自己未连接）
         Publishers.CombineLatest3(
             bleManager.$isConnected,
             bleManager.$switchState,
@@ -54,10 +57,12 @@ final class VibeBarBridge {
         }
         .store(in: &cancellables)
 
-        // 语音
         voiceRelay.$isListening
             .receive(on: RunLoop.main)
-            .sink { [weak self] in self?.state.voiceListening = $0 }
+            .sink { [weak self] listening in
+                self?.state.voiceListening = listening
+                self?.syncAppearance()
+            }
             .store(in: &cancellables)
 
         Publishers.CombineLatest(
@@ -67,7 +72,36 @@ final class VibeBarBridge {
         .receive(on: RunLoop.main)
         .sink { [weak self] recording, longPress in
             self?.state.voiceRecording = recording || longPress
+            self?.syncAppearance()
         }
         .store(in: &cancellables)
+
+        Publishers.CombineLatest3(
+            bleManager.$workMode,
+            AgentManager.shared.$isRunning,
+            bleManager.$isConnected
+        )
+        .receive(on: RunLoop.main)
+        .sink { [weak self] _, _, _ in self?.syncAppearance() }
+        .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(for: VibeBarIslandAppearanceSettings.appearanceDidChangeNotification)
+            .merge(with: NotificationCenter.default.publisher(for: .ahaKeyIslandAppearanceApplyRequested))
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.syncAppearance() }
+            .store(in: &cancellables)
+
+        syncAppearance()
+    }
+
+    private func syncAppearance() {
+        guard let bleManager else { return }
+        let mode = AhaKeyModeSlot(rawValue: bleManager.workMode) ?? .mode0
+        VibeBarIslandAppearanceSettings.sync(
+            to: state,
+            agentRunning: AgentManager.shared.isRunning,
+            modePrimary: mode.name,
+            connected: bleManager.isConnected
+        )
     }
 }

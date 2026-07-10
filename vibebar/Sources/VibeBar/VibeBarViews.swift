@@ -1,26 +1,26 @@
 import SwiftUI
 
-struct VibeBarCompactBrandItem: View {
+/// 实岛静息态：与设置预览一致的统一胶囊布局。
+struct VibeBarCompactIslandCapsule: View {
     @ObservedObject var state: VibeBarState
     let onHoverChanged: (Bool) -> Void
 
     var body: some View {
-        HStack(spacing: VibeBarDesignTokens.Layout.compactSpacing) {
-            Image(systemName: state.keyboardConnected ? "keyboard.fill" : "keyboard")
-                .font(VibeBarDesignTokens.Typography.compact)
-                .foregroundStyle(state.keyboardConnected ? VibeBarDesignTokens.Color.accentCyan : .secondary)
-            Text(label)
-                .font(VibeBarDesignTokens.Typography.compact)
-                .foregroundStyle(VibeBarDesignTokens.Color.textPrimary)
-        }
-        .padding(.horizontal, VibeBarDesignTokens.Layout.compactHorizontalPadding)
-        .padding(.vertical, VibeBarDesignTokens.Layout.compactVerticalPadding)
-        .contentShape(Rectangle())
+        VibeBarCompactNotchPreviewCapsule(
+            model: VibeBarCompactNotchModel(state: state),
+            width: state.islandWidth
+        )
+        .contentShape(Capsule(style: .continuous))
         .onHover(perform: onHoverChanged)
     }
+}
 
-    private var label: String {
-        state.keyboardConnected ? "AhaKey" : "—"
+struct VibeBarCompactStatusItem: View {
+    @ObservedObject var state: VibeBarState
+    let onHoverChanged: (Bool) -> Void
+
+    var body: some View {
+        VibeBarCompactIslandCapsule(state: state, onHoverChanged: onHoverChanged)
     }
 }
 
@@ -29,30 +29,7 @@ struct VibeBarCompactVoiceItem: View {
     let onHoverChanged: (Bool) -> Void
 
     var body: some View {
-        HStack(spacing: VibeBarDesignTokens.Layout.compactSpacing) {
-            Image(systemName: iconName)
-                .font(VibeBarDesignTokens.Typography.compact)
-                .foregroundStyle(iconColor)
-            Text("Voice")
-                .font(VibeBarDesignTokens.Typography.compact)
-                .foregroundStyle(VibeBarDesignTokens.Color.textPrimary)
-        }
-        .padding(.horizontal, VibeBarDesignTokens.Layout.compactHorizontalPadding)
-        .padding(.vertical, VibeBarDesignTokens.Layout.compactVerticalPadding)
-        .contentShape(Rectangle())
-        .onHover(perform: onHoverChanged)
-    }
-
-    private var iconName: String {
-        if state.voiceRecording { return "mic.fill" }
-        if state.voiceListening { return "mic.fill" }
-        return "mic.slash"
-    }
-
-    private var iconColor: Color {
-        if state.voiceRecording { return VibeBarDesignTokens.Color.accentError }
-        if state.voiceListening { return VibeBarDesignTokens.Color.accentSuccess }
-        return .secondary
+        EmptyView()
     }
 }
 
@@ -69,7 +46,7 @@ struct VibeBarExpandedMenu: View {
                     .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(VibeBarDesignTokens.Color.accentCyan)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("AhaKey Island")
+                    Text("VibeBar")
                         .font(VibeBarDesignTokens.Typography.title)
                     Text(subtitle)
                         .font(VibeBarDesignTokens.Typography.subtitle)
@@ -120,7 +97,7 @@ struct VibeBarExpandedMenu: View {
                     .foregroundStyle(VibeBarDesignTokens.Color.textSecondary)
             }
         }
-        .frame(width: VibeBarDesignTokens.Layout.expandedWidth)
+        .frame(width: state.islandWidth)
         .foregroundStyle(VibeBarDesignTokens.Color.textPrimary)
         .contentShape(Rectangle())
         .onAppear(perform: onAppear)

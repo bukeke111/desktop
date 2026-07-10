@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 
 struct AhaKeyStudioView: View {
     @ObservedObject var bleManager: AhaKeyBLEManager
+    let presentation: AhaKeyStudioPresentation
     @StateObject private var voiceRelay = VoiceRelayService.shared
     @StateObject private var nativeSpeech = NativeSpeechTranscriptionService.shared
     @StateObject private var ahaType = AhaTypeTextOptimizer.shared
@@ -42,9 +43,13 @@ struct AhaKeyStudioView: View {
     @FocusState private var modeNameFieldFocused: Bool
     @State private var showsWriteResultAlert = false
     @State private var writeResultAlertMessage = ""
+    @AppStorage(DeviceCapabilityStorage.previewGenerationKey) private var previewGenerationRaw = DeviceGeneration.gen2.rawValue
+    @State private var magneticModuleState: MagneticModuleState = MagneticModuleStateStore.load()
+    @State private var oceanLightConfig: OceanLightConfig = OceanLightConfigStore.load()
 
-    init(bleManager: AhaKeyBLEManager) {
+    init(bleManager: AhaKeyBLEManager, presentation: AhaKeyStudioPresentation = .standalone) {
         self.bleManager = bleManager
+        self.presentation = presentation
         let initialDraft = AhaKeyStudioStore.load() ?? .default
         // 注意：不要在这里调用 VoiceRelayService.updateRoutes —— SwiftUI 会因 bleManager
         // 的 @Published 属性（workMode/电量/连接状态等）频繁重建 view，init 会跟着多次执行。
@@ -62,17 +67,22 @@ struct AhaKeyStudioView: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
-            Divider()
+            Divider().opacity(isEmbedded ? 0.35 : 1)
             HStack(spacing: 0) {
                 canvasPane
-                Divider()
+                Divider().opacity(isEmbedded ? 0.35 : 1)
                 inspectorPane
             }
-            Divider()
+            Divider().opacity(isEmbedded ? 0.35 : 1)
             statusBar
         }
-        .frame(minWidth: 1180, minHeight: 680)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .frame(
+            minWidth: isEmbedded ? 0 : 1180,
+            maxWidth: isEmbedded ? .infinity : nil,
+            minHeight: isEmbedded ? 0 : 680,
+            maxHeight: isEmbedded ? .infinity : nil
+        )
+        .background(studioBackground)
         .onAppear {
             agentManager.applyStoredBluetoothPreferenceOnLaunch(bleManager: bleManager)
             voiceRelay.start()
@@ -81,6 +91,10 @@ struct AhaKeyStudioView: View {
             applyCursorRejectMacroSelfHealIfNeeded()
             voiceRelay.updateRoutes(from: studioDraft)
             SwitchStateNotifier.shared.bind(to: bleManager)
+            magneticModuleState = MagneticModuleStateStore.load()
+            oceanLightConfig = OceanLightConfigStore.load()
+            bleManager.magneticModuleState = magneticModuleState
+            bleManager.oceanLightConfig = oceanLightConfig
             NotificationCenter.default.post(
                 name: .ahaKeyKeyboardWorkModeChanged,
                 object: nil,
@@ -140,6 +154,29 @@ struct AhaKeyStudioView: View {
         .onChange(of: nativeSpeech.dictationEnabled) { _ in
             refreshStartupPermissionOnboarding()
         }
+        .onChange(of: magneticModuleState) { newValue in
+            MagneticModuleStateStore.save(newValue)
+            bleManager.magneticModuleState = newValue
+        }
+        .onChange(of: oceanLightConfig) { newValue in
+            OceanLightConfigStore.save(newValue)
+            bleManager.oceanLightConfig = newValue
+        }
+        .onChange(of: previewGenerationRaw) { _ in
+            if previewGeneration == .x1, selectedPart == .magneticPort {
+                selectedPart = .key1
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .ahaKeyStudioSelectPart)) { notification in
+            if let raw = notification.userInfo?[StudioNavigationUserInfoKey.part] as? String,
+               let part = AhaKeyStudioPart(rawValue: raw) {
+                selectedPart = part
+                isEditingInspector = false
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .ahaKeyStudioShowDeviceInfo)) { _ in
+            showsDeviceInfo = true
+        }
         .onReceive(NotificationCenter.default.publisher(for: .ahaKeyStudioNavigate)) { notification in
             handleStudioNavigation(notification)
         }
@@ -177,11 +214,78 @@ struct AhaKeyStudioView: View {
         }
     }
 
+    private var isEmbedded: Bool { presentation == .embeddedClient }
+
+    private var previewGeneration: DeviceGeneration {
+        DeviceGeneration(rawValue: previewGenerationRaw) ?? .gen2
+    }
+
+    private var studioBackground: Color {
+        isEmbedded ? AhaKeyStudioEmbeddedTheme.windowBackground : AhaKeyUI.ColorToken.base
+    }
+
+    private var islandLightBarPreview: LightBarPreviewState {
+        switch lightBarPreview {
+        case .permissionRequest:
+            return .waitingApproval
+        case .stop, .sessionEnd:
+            return .stopped
+        case .taskCompleted:
+            return .taskCompleted
+        default:
+            return .aiRunning
+        }
+    }
+
+    @ViewBuilder
     private var topBar: some View {
+        if isEmbedded {
+            EmptyView()
+        } else {
+            standaloneTopBar
+        }
+    }
+
+    private var embeddedTopBar: some View {
+        HStack(alignment: .center, spacing: 10) {
+            VibeBarIslandDeviceStatusIcons(
+                keyboardConnected: isEffectivelyConnected,
+                batteryLevel: bleManager.batteryLevel,
+                voiceRecording: nativeSpeech.isRecording,
+                voiceListening: voiceRelay.isListening,
+                leverIsAuto: bleManager.switchState == 0,
+                leverKnown: bleManager.isConnected
+            )
+
+            Text(selectedMode.name)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(AhaKeyStudioEmbeddedTheme.secondaryText)
+                .lineLimit(1)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(AhaKeyStudioEmbeddedTheme.controlFill))
+
+            Spacer(minLength: 0)
+
+            if !bleManager.isConnected, agentManager.bluetoothConnectionOwner == .ahaKeyStudio {
+                Button(bleManager.isScanning ? "扫描中…" : "连接设备") {
+                    bleManager.userInitiatedConnect()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(bleManager.isScanning)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(chromeBarBackground)
+    }
+
+    private var standaloneTopBar: some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 0) {
                 Text("AhaKey Studio")
-                    .font(.system(size: 22, weight: .semibold, design: .rounded))
+                    .font(AhaKeyUI.Font.largeTitle)
             }
             .layoutPriority(1)
 
@@ -343,36 +447,54 @@ struct AhaKeyStudioView: View {
     }
 
     private var canvasPane: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: isEmbedded ? 14 : 18) {
             modeEditorHeader
 
             VStack(alignment: .leading, spacing: 8) {
-                AhaKeyKeyboardCanvasView(
+                AhaKeyIslandKeyboardCanvasView(
                     modeDraft: currentModeDraft,
                     selectedPart: selectedPart,
-                    lightBarPreview: lightBarPreview,
+                    lightBarPreview: islandLightBarPreview,
                     switchTitle: currentSwitchTitle,
                     dirtyParts: dirtyPartsForCurrentMode(),
+                    deviceGeneration: previewGeneration,
+                    magneticModuleState: magneticModuleState,
+                    oceanLightConfig: oceanLightConfig,
+                    workMode: liveKeyboardWorkMode ?? bleManager.workMode,
                     onSelect: { selectedPart = $0 },
                     onModeSwitch: { cycleModeForward() },
+                    onKeySimulate: { role in
+                        if role == .voice {
+                            nativeSpeech.toggleRecordingFromVoiceKey()
+                        }
+                    },
                     onSwitchToggle: { toggleVirtualSwitch() },
                     liveLightMode: liveCanvasLightMode,
                     liveIDEStateValue: liveCanvasIDEStateValue,
                     switchState: liveCanvasSwitchState,
-                    keyboardPictureFrameCount: bleManager.keyboardPictureStates[selectedMode.rawValue]?.frameCount
+                    keyboardPictureFrameCount: bleManager.keyboardPictureStates[selectedMode.rawValue]?.frameCount,
+                    appearance: isEmbedded ? .vibeBarEmbedded : .studioLight
                 )
-                .aspectRatio(109.0 / 54.0, contentMode: .fit)
+                .aspectRatio(canvasAspectRatio, contentMode: .fit)
                 .frame(maxWidth: .infinity)
 
-                Text("点按灯条、屏幕、四个按键或拨杆即可进入对应配置。")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .padding(.leading, 20)
+                Text(previewGeneration == .gen2
+                     ? "点按灯条、屏幕、四个按键或磁吸底座即可进入对应配置。"
+                     : "点按灯条、屏幕、四个按键或拨杆即可进入对应配置。")
+                    .font(isEmbedded ? .system(size: 12) : .callout)
+                    .foregroundStyle(isEmbedded ? AhaKeyStudioEmbeddedTheme.secondaryText : .secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxWidth: .infinity)
         }
-        .padding(24)
+        .padding(isEmbedded ? EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16) : EdgeInsets(top: 24, leading: 24, bottom: 24, trailing: 24))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var canvasAspectRatio: CGFloat {
+        let layout = isEmbedded ? KeyboardCanvasAppearance.vibeBarEmbedded.layout : KeyboardCanvasAppearance.studioLight.layout
+        return layout.aspectRatio
     }
 
     @ViewBuilder
@@ -399,6 +521,7 @@ struct AhaKeyStudioView: View {
             Text(modeCustomNames[mode.rawValue] ?? mode.defaultName)
                 .font(.callout.weight(isSelected ? .semibold : .regular))
                 .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
                 .padding(.horizontal, 4)
@@ -431,45 +554,71 @@ struct AhaKeyStudioView: View {
 
     private var modeEditorHeader: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 16) {
-                Text("Keyboard Mode")
-                    .font(.system(size: 17, weight: .semibold))
-
-                HStack(spacing: 0) {
-                    ForEach(AhaKeyModeSlot.allCases) { mode in
-                        modeTabItem(mode)
-                    }
-                }
-                .background(Color(nsColor: .controlBackgroundColor))
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color(nsColor: .separatorColor), lineWidth: 0.5))
-                .frame(width: 480)
-
-                Spacer(minLength: 0)
+            if isEmbedded {
+                embeddedModeEditorHeader
+            } else {
+                standaloneModeEditorHeader
             }
+            modeGuidanceRow
+        }
+    }
 
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(selectedMode.guidance)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                if let detail = selectedMode.guidanceHoverDetail {
-                    Button {
-                        showsGuidanceDetail.toggle()
-                    } label: {
-                        Image(systemName: "questionmark.circle")
-                            .foregroundStyle(.secondary)
-                            .imageScale(.small)
-                    }
-                    .buttonStyle(.borderless)
-                    .help(detail)
-                    .onHover { showsGuidanceDetail = $0 }
-                    .popover(isPresented: $showsGuidanceDetail, arrowEdge: .top) {
-                        Text(detail)
-                            .font(.callout)
-                            .padding(14)
-                            .frame(width: 320)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+    private var embeddedModeEditorHeader: some View {
+        Picker("模式", selection: $selectedMode) {
+            ForEach(AhaKeyModeSlot.allCases) { mode in
+                Text(modeCustomNames[mode.rawValue] ?? mode.defaultName)
+                    .tag(mode)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .frame(maxWidth: .infinity)
+    }
+
+    private var standaloneModeEditorHeader: some View {
+        HStack(alignment: .center, spacing: 16) {
+            Text("Keyboard Mode")
+                .font(.system(size: 17, weight: .semibold))
+                .fixedSize(horizontal: true, vertical: false)
+
+            HStack(spacing: 0) {
+                ForEach(AhaKeyModeSlot.allCases) { mode in
+                    modeTabItem(mode)
+                }
+            }
+            .background(Color(nsColor: .controlBackgroundColor))
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color(nsColor: .separatorColor), lineWidth: 0.5))
+            .frame(maxWidth: .infinity)
+
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var modeGuidanceRow: some View {
+        HStack(alignment: .center, spacing: 6) {
+            Text(selectedMode.guidance)
+                .font(isEmbedded ? .system(size: 12) : .callout)
+                .foregroundStyle(isEmbedded ? AhaKeyStudioEmbeddedTheme.secondaryText : .secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let detail = selectedMode.guidanceHoverDetail {
+                Button {
+                    showsGuidanceDetail.toggle()
+                } label: {
+                    Image(systemName: "questionmark.circle")
+                        .foregroundStyle(isEmbedded ? AhaKeyStudioEmbeddedTheme.secondaryText : .secondary)
+                        .imageScale(.small)
+                }
+                .buttonStyle(.borderless)
+                .help(detail)
+                .onHover { showsGuidanceDetail = $0 }
+                .popover(isPresented: $showsGuidanceDetail, arrowEdge: .top) {
+                    Text(detail)
+                        .font(.callout)
+                        .padding(14)
+                        .frame(width: 320)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -487,8 +636,21 @@ struct AhaKeyStudioView: View {
                             switch selectedPart {
                             case .key1, .key2, .key3, .key4: keyInspector
                             case .oledDisplay: oledInspector
-                            case .lightBar: lightBarInspector
+                            case .lightBar:
+                                if previewGeneration == .gen2 {
+                                    OceanLightInspectorView(config: $oceanLightConfig) {
+                                        bleManager.applyOceanLightConfig(oceanLightConfig)
+                                        syncStatusMessage = "已更新海洋灯效配置（占位，待固件联调）。"
+                                    }
+                                } else {
+                                    lightBarInspector
+                                }
                             case .toggleSwitch: switchInspector
+                            case .magneticPort:
+                                MagneticModuleInspectorView(
+                                    moduleState: $magneticModuleState,
+                                    onToggleVirtualSwitch: toggleVirtualSwitch
+                                )
                             }
                         }
 
@@ -570,7 +732,7 @@ struct AhaKeyStudioView: View {
                 .padding(.vertical, 12)
             }
         }
-        .frame(width: 390)
+        .frame(width: isEmbedded ? 320 : 390)
         .frame(maxHeight: .infinity)
         .background(Color(nsColor: .controlBackgroundColor).opacity(0.35))
         .onChange(of: selectedPart) { _ in
@@ -845,8 +1007,15 @@ struct AhaKeyStudioView: View {
         case .key1:          voiceKeySummary
         case .key2, .key3, .key4: actionKeySummary
         case .oledDisplay:   oledSummary
-        case .lightBar:      lightBarSummary
+        case .lightBar:
+            if previewGeneration == .gen2 {
+                OceanLightSummaryView(config: oceanLightConfig)
+            } else {
+                lightBarSummary
+            }
         case .toggleSwitch:  switchSummary
+        case .magneticPort:
+            MagneticModuleSummaryView(moduleState: magneticModuleState)
         }
     }
 
@@ -1590,61 +1759,81 @@ struct AhaKeyStudioView: View {
 
 
     private var statusBar: some View {
-        HStack(spacing: 16) {
+        HStack(alignment: .center, spacing: isEmbedded ? 12 : 16) {
             Label("\(selectedPart.title) · \(selectedMode.title)", systemImage: selectedPart.systemImage)
-                .font(.callout)
-            Divider()
-                .frame(height: 14)
-            Text("未同步改动 \(dirtyCount)")
-                .font(.callout)
-            Divider()
-                .frame(height: 14)
-            Text(syncStatusMessage)
-                .font(.callout)
-                .foregroundStyle(.secondary)
+                .font(isEmbedded ? .system(size: 12, weight: .medium) : .callout)
+                .foregroundStyle(isEmbedded ? AhaKeyStudioEmbeddedTheme.primaryText : .primary)
                 .lineLimit(1)
-            Spacer()
+                .layoutPriority(2)
+            statusDivider
+            HStack(spacing: 4) {
+                Image(systemName: dirtyCount > 0 ? "arrow.triangle.2.circlepath.circle.fill" : "checkmark.circle")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(dirtyCount > 0 ? .orange : (isEmbedded ? AhaKeyStudioEmbeddedTheme.secondaryText : .secondary))
+                if dirtyCount > 0 {
+                    Text("\(dirtyCount)")
+                        .font(isEmbedded ? .system(size: 12, weight: .semibold) : .callout)
+                        .foregroundStyle(isEmbedded ? AhaKeyStudioEmbeddedTheme.secondaryText : .primary)
+                }
+            }
+            .accessibilityLabel("未同步改动 \(dirtyCount)")
+            statusDivider
+            Text(syncStatusMessage)
+                .font(isEmbedded ? .system(size: 12) : .callout)
+                .foregroundStyle(isEmbedded ? AhaKeyStudioEmbeddedTheme.secondaryText : .secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if let lastSyncDate {
                 Text("最近同步 \(Self.timeFormatter.string(from: lastSyncDate))")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .font(isEmbedded ? .system(size: 11) : .callout)
+                    .foregroundStyle(isEmbedded ? AhaKeyStudioEmbeddedTheme.secondaryText : .secondary)
+                    .lineLimit(1)
             }
-            Button("权限诊断") {
-                showsDiagnostics = true
-            }
-            .buttonStyle(.borderless)
-            .help("查看语音权限状态与诊断日志")
-            .sheet(isPresented: $showsDiagnostics) {
-                diagnosticsSheet
-            }
+            if !isEmbedded {
+                Button("权限诊断") {
+                    showsDiagnostics = true
+                }
+                .buttonStyle(.borderless)
+                .help("查看语音权限状态与诊断日志")
+                .sheet(isPresented: $showsDiagnostics) {
+                    diagnosticsSheet
+                }
 
-            Button("新手引导") {
-                voiceRelay.showsPermissionOnboarding = false
-                unifiedOnboardingCompleted = false
-            }
-            .buttonStyle(.borderless)
-            .help("重新打开 AhaKey Studio 新手引导")
+                Button("新手引导") {
+                    voiceRelay.showsPermissionOnboarding = false
+                    unifiedOnboardingCompleted = false
+                }
+                .buttonStyle(.borderless)
+                .help("重新打开 AhaKey Studio 新手引导")
 
-            Button("帮助中心") {
-                showsHelpCenter = true
-            }
-            .buttonStyle(.borderless)
-            .help("打开内嵌的帮助中心")
-            .sheet(isPresented: $showsHelpCenter) {
-                HelpCenterSheet(
-                    studioDraft: studioDraft,
-                    selectedMode: selectedMode,
-                    bleManager: bleManager
-                )
+                Button("帮助中心") {
+                    showsHelpCenter = true
+                }
+                .buttonStyle(.borderless)
+                .help("打开内嵌的帮助中心")
+                .sheet(isPresented: $showsHelpCenter) {
+                    HelpCenterSheet(
+                        studioDraft: studioDraft,
+                        selectedMode: selectedMode,
+                        bleManager: bleManager
+                    )
+                }
             }
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 12)
+        .padding(.horizontal, isEmbedded ? 16 : 24)
+        .padding(.vertical, isEmbedded ? 10 : 12)
         .background(chromeBarBackground)
     }
 
+    private var statusDivider: some View {
+        Divider()
+            .frame(height: 14)
+            .opacity(isEmbedded ? 0.35 : 1)
+    }
+
     private var chromeBarBackground: Color {
-        Color(nsColor: .controlBackgroundColor)
+        isEmbedded ? AhaKeyStudioEmbeddedTheme.contentBackground : AhaKeyUI.ColorToken.card
     }
 
     private var currentModeDraft: AhaKeyModeDraft {
@@ -2008,6 +2197,8 @@ struct AhaKeyStudioView: View {
         case .lightBar:
             return current.lightBar != baseline.lightBar
         case .toggleSwitch:
+            return false
+        case .magneticPort:
             return false
         }
     }
@@ -2585,6 +2776,13 @@ struct AhaKeyStudioView: View {
     }
 
     private func handleStudioNavigation(_ notification: Notification) {
+        if let partRaw = notification.userInfo?[StudioNavigationUserInfoKey.part] as? String,
+           let part = AhaKeyStudioPart(rawValue: partRaw) {
+            selectedPart = part
+            isEditingInspector = false
+            return
+        }
+
         guard let raw = notification.userInfo?[StudioNavigationUserInfoKey.section] as? String,
               let section = StudioNavigationSection(rawValue: raw) else { return }
 
@@ -3431,6 +3629,7 @@ private struct AhaKeyKeyboardCanvasView: View {
                         .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
 
                     keyIcon(for: role, size: rect.height * 0.28)
+                        .fixedSize()
                 }
                 .frame(width: rect.width * 0.8, height: rect.height * 0.76)
 
@@ -3449,9 +3648,7 @@ private struct AhaKeyKeyboardCanvasView: View {
 
     @ViewBuilder
     private func keyIcon(for role: AhaKeyKeyRole, size: CGFloat) -> some View {
-        Image(systemName: role.systemImage)
-            .font(.system(size: size, weight: .regular))
-            .foregroundStyle(Color.black.opacity(0.88))
+        CanvasKeyRoleIcon(role: role, size: size)
     }
 
     private func modeSwitchKey(width: CGFloat, height: CGFloat) -> some View {

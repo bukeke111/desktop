@@ -97,14 +97,16 @@ Capability Navigation Island（能力导航岛）
 
 ### 4.1 页面骨架
 
-顶栏（品牌 | 状态 | 操作）+ 侧栏 + 画布/Inspector + 底栏状态条
+深色 Settings 导航壳（侧栏：灵动岛 / 硬件 / 语音 / Agent）+ 各 Tab 详情区。硬件 Tab 内嵌 Gen2 嵌入式 Studio（画布 + Inspector）。
 
-### 4.2 双工作台模式
+### 4.2 主窗口 Tab
 
-| 模式 | 标识 | 用途 |
+| Tab | 标识 | 用途 |
 |------|------|------|
-| IDE 工作台 | classic | 协作者完整 AhaKeyStudioView |
-| Agent 工作台 | newWorkbench | AhaKeyWorkbenchView 新布局 |
+| 灵动岛 | dynamicIsland | VibeBar 外观与行为设置 |
+| 硬件设备 | hardware | 嵌入式 AhaKeyStudioView（Gen2 画布 + 磁吸/OceanLight） |
+| 语音输入 | voiceInput | 权限卡片 + 试录 |
+| Agent | agent | AhaKeyWorkbenchView 工作台 |
 
 ### 4.3 核心 Token（SwiftUI）
 
@@ -116,13 +118,13 @@ Capability Navigation Island（能力导航岛）
 
 ## 5. VibeBar ↔ Studio 导航映射
 
-| VibeBar 入口 | Studio 目标 |
-|-------------|-------------|
-| VoiceAgent | Cloud Account / Voice Agent 面板 |
-| Device | 设备信息 Sheet |
-| Approve | Inspector 拨杆（toggleSwitch） |
-| OLED | Inspector LCD 屏幕（oledDisplay） |
-| Voice（紧凑右） | Inspector 语音键（key1） |
+| VibeBar 入口 | Studio 目标 | 工作台模式 |
+|-------------|-------------|-----------|
+| VoiceAgent | Agent 模式 / Cloud Account 面板 | Agent 工作台 |
+| Device | 设备信息 Sheet | IDE 工作台 |
+| Approve | Inspector 拨杆 / 按键配置 | Agent 工作台 |
+| OLED | Inspector LCD 屏幕 | IDE 工作台 |
+| Voice（紧凑右） | Inspector 语音键 / 按键配置 | Agent 工作台 |
 
 ---
 
@@ -135,23 +137,30 @@ Capability Navigation Island（能力导航岛）
 | VibeBar 状态 | `vibebar/Sources/VibeBar/VibeBarState.swift` |
 | BLE 绑定 | `ahakeyconfig-mac/Sources/Utilities/VibeBarBridge.swift` |
 | Studio 导航 | `ahakeyconfig-mac/Sources/Utilities/StudioNavigationRouter.swift` |
-| 设计系统 | `ahakeyconfig-mac/Sources/AhaKeyConfigUI/AhaKeyDesignSystem.swift` |
+| 设计系统 | `ahakeyconfig-mac/Sources/Views/Settings/AhakeySettingsTheme.swift` |
+| Settings 主壳 | `ahakeyconfig-mac/Sources/Views/Settings/AhaKeySettingsRootView.swift` |
+| Agent 工作台 | `ahakeyconfig-mac/Sources/Views/AhaKeyWorkbenchView.swift` |
+| 按键配置页 | `ahakeyconfig-mac/Sources/Views/AhaKeyKeyConfigPageView.swift` |
+| 浮动语音 HUD | `ahakeyconfig-mac/Sources/Views/VoiceInputFloatingHUD.swift` |
+| 磁吸 Inspector | `ahakeyconfig-mac/Sources/Views/IslandKeyboard/MagneticModuleInspectorView.swift` |
 
 ---
 
 ## 7. 合并验收清单
 
 **VibeBar：**
-- [ ] 收起左：AhaKey（非电量）
-- [ ] 收起右：Voice（非 Auto/Ask）
-- [ ] 展开四格：VoiceAgent / Device / Approve / OLED
-- [ ] 每格可点击并跳转 Studio
-- [ ] Device/Approve 角标显示实时状态
+- [x] 收起左：AhaKey（非电量）
+- [x] 收起右：Voice（非 Auto/Ask）
+- [x] 展开四格：VoiceAgent / Device / Approve / OLED
+- [x] 每格可点击并跳转 Studio
+- [x] Device/Approve 角标显示实时状态
 
 **Studio：**
-- [ ] 顶栏三列布局
-- [ ] 可切换 IDE / Agent 双工作台（阶段二）
-- [ ] 深浅色切换可用（阶段二）
+- [x] 深色 Settings 壳，侧栏 4 Tab 可切换
+- [x] 硬件 Tab：Gen2 画布 + 磁吸 Inspector + OceanLight
+- [x] 语音 Tab：权限卡片 + 试录
+- [x] Agent Tab：工作台可编辑，设备页接入 DeviceInfoView
+- [x] VibeBar 跳转自动切换对应 Settings Tab
 
 ---
 

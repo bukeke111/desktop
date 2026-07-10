@@ -1,4 +1,4 @@
-# AhaKeyConfig — AhaKey-X1 原生 macOS 配置工具
+上wu fa dui qi# AhaKeyConfig — AhaKey-X1 原生 macOS 配置工具
 
 ## 项目简介
 

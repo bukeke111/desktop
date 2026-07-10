@@ -90,6 +90,7 @@ enum AhaKeyStudioPart: String, CaseIterable, Codable, Identifiable {
     case key3
     case key4
     case toggleSwitch
+    case magneticPort
 
     var id: String { rawValue }
 
@@ -109,6 +110,8 @@ enum AhaKeyStudioPart: String, CaseIterable, Codable, Identifiable {
             "Key 4"
         case .toggleSwitch:
             "拨杆"
+        case .magneticPort:
+            "磁吸底座"
         }
     }
 
@@ -128,6 +131,8 @@ enum AhaKeyStudioPart: String, CaseIterable, Codable, Identifiable {
             "删除键"
         case .toggleSwitch:
             "批准方式"
+        case .magneticPort:
+            "磁吸扩展模块"
         }
     }
 
@@ -139,7 +144,7 @@ enum AhaKeyStudioPart: String, CaseIterable, Codable, Identifiable {
         case .oledDisplay:
             "rectangle.inset.filled"
         case .key1:
-            "microphone"
+            "mic"
         case .key2:
             "checkmark"
         case .key3:
@@ -148,8 +153,12 @@ enum AhaKeyStudioPart: String, CaseIterable, Codable, Identifiable {
             "delete.left"
         case .toggleSwitch:
             "switch.2"
+        case .magneticPort:
+            "plus.rectangle.on.rectangle"
         }
     }
+
+    var isGen2Only: Bool { self == .magneticPort }
 
     var keyRole: AhaKeyKeyRole? {
         switch self {
@@ -206,7 +215,7 @@ enum AhaKeyKeyRole: Int, CaseIterable, Codable, Identifiable {
     var systemImage: String {
         switch self {
         case .voice:
-            "microphone"
+            "mic"
         case .approve:
             "checkmark"
         case .reject:

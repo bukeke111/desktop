@@ -1,8 +1,10 @@
 import AppKit
 import SwiftUI
+import VibeBar
 
 struct ContentView: View {
     @ObservedObject var bleManager: AhaKeyBLEManager
+    @ObservedObject var islandState: VibeBarState
     @StateObject private var voiceRelay = VoiceRelayService.shared
     @StateObject private var nativeSpeech = NativeSpeechTranscriptionService.shared
     @AppStorage(UnifiedOnboardingStorage.completedKey) private var unifiedOnboardingCompleted = false
@@ -48,10 +50,10 @@ struct ContentView: View {
     @ViewBuilder
     private var mainWorkspace: some View {
         if #available(macOS 14.0, *) {
-            AhaKeyStudioView(bleManager: bleManager)
+            AhaKeySettingsRootView(bleManager: bleManager, islandState: islandState)
                 .focusEffectDisabled()
         } else {
-            AhaKeyStudioView(bleManager: bleManager)
+            AhaKeySettingsRootView(bleManager: bleManager, islandState: islandState)
         }
     }
 
