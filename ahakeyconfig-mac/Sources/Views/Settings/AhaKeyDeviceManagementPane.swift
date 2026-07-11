@@ -5,6 +5,7 @@ struct AhaKeyDeviceManagementPane: View {
     @ObservedObject var bleManager: AhaKeyBLEManager
     @Binding var showsDetail: Bool
     var onClose: (() -> Void)? = nil
+    @ObservedObject private var coachTips = FeatureCoachTipController.shared
 
     var body: some View {
         Group {
@@ -16,6 +17,12 @@ struct AhaKeyDeviceManagementPane: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(AhakeySettingsTheme.contentBackground)
+        .featureCoachTip(
+            .deviceConnect,
+            isActive: true,
+            alignment: .topTrailing,
+            enablePrimaryAction: false
+        )
     }
 
     private var deviceList: some View {
@@ -106,20 +113,40 @@ struct AhaKeyDeviceManagementPane: View {
     }
 
     private var emptyHint: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("尚未连接键盘")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(AhakeySettingsTheme.primaryText)
-            Text("可先进入设备详情，将蓝牙交给本 App 后点击「连接设备」。")
-                .font(.system(size: 12))
-                .foregroundStyle(AhakeySettingsTheme.secondaryText)
+        HStack(alignment: .center, spacing: 16) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("尚未连接键盘")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(AhakeySettingsTheme.primaryText)
+                Text("将蓝牙交给本 App 后，点右侧「连接设备」。也可进入详情查看更多选项。")
+                    .font(.system(size: 12))
+                    .foregroundStyle(AhakeySettingsTheme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 12)
+
             Button(bleManager.isScanning ? "扫描中…" : "连接设备") {
                 showsDetail = true
                 bleManager.userInitiatedConnect()
             }
             .buttonStyle(.borderedProminent)
-            .controlSize(.small)
+            .controlSize(.regular)
             .disabled(bleManager.isScanning)
+            .overlay(alignment: .top) {
+                if coachTips.isShowing(.deviceConnect) {
+                    Text("点这里")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(AhakeySettingsTheme.accentBlue)
+                        )
+                        .offset(y: -28)
+                }
+            }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)

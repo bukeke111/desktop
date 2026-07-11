@@ -530,27 +530,33 @@ struct DeviceInfoView: View {
             }
         }
 
-        HStack(spacing: 8) {
+        HStack(alignment: .center, spacing: 12) {
             Circle()
                 .fill(bleManager.isConnected ? Color.green : Color.orange)
                 .frame(width: 8, height: 8)
             Text(bleManager.bleConnectionStatus)
                 .foregroundStyle(AhakeySettingsTheme.secondaryText)
-            Spacer()
-        }
+                .lineLimit(2)
 
-        HStack(spacing: 10) {
+            Spacer(minLength: 12)
+
             if !bleManager.isConnected {
                 Button(bleManager.isScanning ? "扫描中…" : "连接设备") {
                     bleManager.userInitiatedConnect()
                 }
                 .buttonStyle(.borderedProminent)
+                .controlSize(.regular)
                 .disabled(bleManager.isScanning || agentManager.bluetoothConnectionOwner == .agentDaemon)
+                .help(agentManager.bluetoothConnectionOwner == .agentDaemon
+                      ? "当前由 Agent 占用蓝牙。请先在「蓝牙连接」切到 AhaKey Studio。"
+                      : "本 App 主动连接键盘。")
             } else {
                 Button("查询状态") { bleManager.queryDeviceStatus() }
                     .buttonStyle(.bordered)
+                    .controlSize(.regular)
                 Button("断开", role: .destructive) { bleManager.disconnect() }
                     .buttonStyle(.bordered)
+                    .controlSize(.regular)
             }
         }
     }

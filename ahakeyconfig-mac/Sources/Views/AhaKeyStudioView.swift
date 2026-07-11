@@ -12,6 +12,7 @@ struct AhaKeyStudioView: View {
     @StateObject private var ahaType = AhaTypeTextOptimizer.shared
     @StateObject private var cloudAccount = CloudAccountManager.shared
     @StateObject private var agentManager = AgentManager.shared
+    @ObservedObject private var coachTips = FeatureCoachTipController.shared
 
     @State private var studioDraft: AhaKeyStudioDraft
     @State private var lastSyncedDraft: AhaKeyStudioDraft
@@ -494,11 +495,21 @@ struct AhaKeyStudioView: View {
             .frame(maxWidth: .infinity, alignment: .top)
 
             modeSwitchPanel
+                .featureCoachTip(
+                    .hardwareModeVsAgent,
+                    isActive: isEmbedded,
+                    alignment: .topTrailing
+                )
 
             hardwareAssemblyPlaceholder
         }
         .padding(isEmbedded ? EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16) : EdgeInsets(top: 24, leading: 24, bottom: 24, trailing: 24))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .featureCoachTip(
+            .deviceConnect,
+            isActive: isEmbedded && !bleManager.isConnected,
+            alignment: .topTrailing
+        )
     }
 
     private var canvasAspectRatio: CGFloat {
@@ -709,6 +720,11 @@ struct AhaKeyStudioView: View {
         .frame(maxHeight: .infinity)
         .clipped()
         .background(Color(nsColor: .controlBackgroundColor).opacity(0.35))
+        .featureCoachTip(
+            .hardwareBindWrite,
+            isActive: isEmbedded && bleManager.isConnected,
+            alignment: .bottom
+        )
         .onChange(of: selectedPart) { _ in
             commitModeNameEdit()
             isEditingInspector = true
@@ -798,6 +814,17 @@ struct AhaKeyStudioView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.regular)
             .disabled(isSyncing || !bleManager.isConnected)
+            .overlay(alignment: .top) {
+                if isEmbedded, coachTips.isShowing(.hardwareBindWrite) {
+                    Text("点这里写入")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Capsule(style: .continuous).fill(AhakeySettingsTheme.accentBlue))
+                        .offset(y: -30)
+                }
+            }
         }
         .padding(.horizontal, isEmbedded ? 16 : 24)
         .padding(.vertical, 12)
@@ -1640,7 +1667,15 @@ struct AhaKeyStudioView: View {
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
+                        .help("仅清除当前自定义动图，不恢复出厂默认")
                     }
+
+                    Button("清空并恢复默认") {
+                        restoreDefaultOLED()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("清除自定义动图，并恢复当前 Mode 的出厂默认动图与 12 FPS")
 
                     Text("当前目标：\(selectedMode.title)")
                         .font(.caption)
@@ -1875,7 +1910,7 @@ struct AhaKeyStudioView: View {
                     unifiedOnboardingCompleted = false
                 }
                 .buttonStyle(.borderless)
-                .help("重新打开 AhaKey Studio 新手引导")
+                .help("重新打开全屏新手引导，并重置各功能页一次性气泡提示")
 
                 Button("帮助中心") {
                     showsHelpCenter = true
@@ -2157,6 +2192,17 @@ struct AhaKeyStudioView: View {
             mode.oled.localAssetPath = nil
             mode.oled.statusLine = AhaKeyOLEDDraft.default(for: selectedMode).statusLine
         }
+        syncStatusMessage = "\(selectedMode.title) LCD 动图已清空；写入键盘后设备端才会更新。"
+    }
+
+    /// 清除自定义动图，并恢复当前 Mode 的出厂默认（含 bundle 默认 GIF 与 12 FPS）。
+    private func restoreDefaultOLED() {
+        let restored = AhaKeyOLEDDraft.default(for: selectedMode)
+        updateCurrentMode { mode in
+            mode.oled = restored
+        }
+        let assetName = restored.localAssetPath.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "固件默认"
+        syncStatusMessage = "\(selectedMode.title) LCD 已恢复默认（\(assetName)，\(restored.framesPerSecond) FPS）；请点「写入键盘」同步到设备。"
     }
 
     private func applyVoicePreset(_ preset: VoicePreset) {

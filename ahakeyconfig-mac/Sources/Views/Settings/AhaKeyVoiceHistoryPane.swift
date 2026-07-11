@@ -22,6 +22,7 @@ struct AhaKeyVoiceHistoryPane: View {
 
             if groups.isEmpty {
                 emptyState
+                    .featureCoachTip(.voiceEmptyHistory, isActive: true, alignment: .topTrailing)
             } else {
                 ForEach(groups, id: \.day) { group in
                     VStack(alignment: .leading, spacing: 8) {

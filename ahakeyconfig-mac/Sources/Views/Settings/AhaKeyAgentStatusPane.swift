@@ -65,27 +65,30 @@ struct AhaKeyAgentStatusPane: View {
 
     private var readinessCard: some View {
         AhakeySettingsCard(sectionTitle: "联动就绪") {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
-                    Circle()
-                        .fill(isLinkageReady ? Color.green : Color.orange)
-                        .frame(width: 10, height: 10)
-                    Text(isLinkageReady ? "已就绪" : "未就绪")
-                        .font(AhakeySettingsTheme.rowTitleFont)
-                        .foregroundStyle(AhakeySettingsTheme.primaryText)
-                    Spacer()
+            HStack(alignment: .center, spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        Circle()
+                            .fill(isLinkageReady ? Color.green : Color.orange)
+                            .frame(width: 10, height: 10)
+                        Text(isLinkageReady ? "已就绪" : "未就绪")
+                            .font(AhakeySettingsTheme.rowTitleFont)
+                            .foregroundStyle(AhakeySettingsTheme.primaryText)
+                    }
+
+                    Text(readinessDetail)
+                        .font(AhakeySettingsTheme.rowSubtitleFont)
+                        .foregroundStyle(AhakeySettingsTheme.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Text(readinessDetail)
-                    .font(AhakeySettingsTheme.rowSubtitleFont)
-                    .foregroundStyle(AhakeySettingsTheme.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 12)
 
                 if !isLinkageReady {
                     Button {
                         enableLinkage()
                     } label: {
-                        HStack {
+                        HStack(spacing: 6) {
                             Text("一键启用联动")
                             if agentManager.isAgentOperationInProgress {
                                 ProgressView().controlSize(.small)
@@ -93,6 +96,7 @@ struct AhaKeyAgentStatusPane: View {
                         }
                     }
                     .buttonStyle(.borderedProminent)
+                    .controlSize(.regular)
                     .disabled(agentManager.isAgentOperationInProgress || !agentManager.isAgentBinaryPresentInBundle)
                 }
             }
@@ -125,29 +129,30 @@ struct AhaKeyAgentStatusPane: View {
 
     private var hooksOverviewCard: some View {
         AhakeySettingsCard(sectionTitle: "IDE Hooks") {
-            HStack(spacing: 10) {
-                hookBadge("Claude", installed: agentManager.claudeHooksInstalled)
-                hookBadge("Cursor", installed: agentManager.cursorHooksInstalled)
-                hookBadge("Codex", installed: agentManager.codexHooksInstalled)
-                hookBadge("Kimi", installed: agentManager.kimiHooksInstalled)
-            }
-            .padding(.horizontal, AhakeySettingsTheme.rowPaddingH)
-            .padding(.top, 12)
+            HStack(alignment: .center, spacing: 16) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 10) {
+                        hookBadge("Claude", installed: agentManager.claudeHooksInstalled)
+                        hookBadge("Cursor", installed: agentManager.cursorHooksInstalled)
+                        hookBadge("Codex", installed: agentManager.codexHooksInstalled)
+                        hookBadge("Kimi", installed: agentManager.kimiHooksInstalled)
+                    }
+                    Text("最常用 Cursor；其它 IDE 见高级设置")
+                        .font(.system(size: 11))
+                        .foregroundStyle(AhakeySettingsTheme.tertiaryText)
+                }
 
-            HStack(spacing: 8) {
+                Spacer(minLength: 12)
+
                 Button(agentManager.cursorHooksInstalled ? "重装 Cursor Hook" : "安装 Cursor Hook") {
                     agentManager.installCursorHooksOnly()
                 }
                 .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+                .controlSize(.regular)
                 .disabled(agentManager.isAgentOperationInProgress)
-                Text("最常用；其它 IDE 见高级设置")
-                    .font(.system(size: 11))
-                    .foregroundStyle(AhakeySettingsTheme.tertiaryText)
-                Spacer(minLength: 0)
             }
             .padding(.horizontal, AhakeySettingsTheme.rowPaddingH)
-            .padding(.vertical, 12)
+            .padding(.vertical, 14)
         }
     }
 

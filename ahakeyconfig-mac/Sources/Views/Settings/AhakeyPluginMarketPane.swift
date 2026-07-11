@@ -59,6 +59,7 @@ struct AhakeyPluginMarketPane: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(AhakeyPluginMarketTheme.canvas)
+        .featureCoachTip(.pluginComingSoon, isActive: true, alignment: .topTrailing)
         .onAppear(perform: refreshInstalled)
         .onChange(of: section) { newValue in
             clearDetailSelection()

@@ -71,6 +71,10 @@ struct AhaKeyUserCenterSettingsContent: View {
                 permissionsCard
                 privacyCard
             }
+            .featureCoachTip(.userCenterPermissions, isActive: true, alignment: .topTrailing)
+            .onReceive(NotificationCenter.default.publisher(for: .ahaKeyExpandUserCenterPermissions)) { _ in
+                showPermissions = true
+            }
 
             AhaKeySettingsDisclosureSection(
                 title: "接入与服务",
@@ -463,7 +467,7 @@ struct AhaKeyUserCenterHelpContent: View {
                             helpActionRow(
                                 title: "重新打开新手引导",
                                 detail: unifiedOnboardingCompleted
-                                    ? "首次使用已完成；可再次走一遍权限与体验流程。"
+                                    ? "将再次走全屏权限引导，并重置各功能页的一次性气泡提示。"
                                     : "首次使用引导尚未完成，点此继续。",
                                 trailing: "开始",
                                 trailingIsBadge: false

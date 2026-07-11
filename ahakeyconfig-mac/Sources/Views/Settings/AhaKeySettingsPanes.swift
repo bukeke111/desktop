@@ -24,6 +24,13 @@ struct VoiceInputWorkspacePane: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(AhakeySettingsTheme.contentBackground)
+        .onReceive(NotificationCenter.default.publisher(for: .ahaKeySettingsSelectTab)) { notification in
+            guard let tabRaw = notification.userInfo?[StudioNavigationUserInfoKey.tab] as? String,
+                  tabRaw == AhaKeySettingsTab.voiceInput.rawValue,
+                  let sectionRaw = notification.userInfo?[StudioNavigationUserInfoKey.voiceSection] as? String,
+                  let section = AhaKeyVoiceInputConfigSection(rawValue: sectionRaw) else { return }
+            configSection = section
+        }
     }
 }
 

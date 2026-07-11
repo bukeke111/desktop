@@ -50,6 +50,17 @@ final class StudioNavigationRouter {
         )
     }
 
+    func selectVoiceSection(_ section: AhaKeyVoiceInputConfigSection) {
+        NotificationCenter.default.post(
+            name: .ahaKeySettingsSelectTab,
+            object: nil,
+            userInfo: [
+                StudioNavigationUserInfoKey.tab: AhaKeySettingsTab.voiceInput.rawValue,
+                StudioNavigationUserInfoKey.voiceSection: section.rawValue
+            ]
+        )
+    }
+
     /// 打开 Agent · 设置（Pet 外观主入口）。
     func openPetAppearanceSettings() {
         selectAgentSection(.general)
@@ -94,6 +105,7 @@ enum StudioNavigationUserInfoKey {
     static let keyRole = "keyRole"
     static let openDeviceDetail = "openDeviceDetail"
     static let agentSection = "agentSection"
+    static let voiceSection = "voiceSection"
     static let dynamicIslandRoute = "dynamicIslandRoute"
     static let userCenterSection = "userCenterSection"
     static let pluginMarketSection = "pluginMarketSection"

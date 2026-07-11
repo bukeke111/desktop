@@ -36,6 +36,7 @@ struct AhaKeyIslandComponentLibraryPane: View {
                 .font(.caption)
                 .foregroundStyle(AhakeySettingsTheme.tertiaryText)
         }
+        .featureCoachTip(.islandLibrary, isActive: true, alignment: .topTrailing)
         .onAppear(perform: reload)
         .onReceive(NotificationCenter.default.publisher(for: VibeBarIslandAppearanceSettings.appearanceDidChangeNotification)) { _ in
             reload()

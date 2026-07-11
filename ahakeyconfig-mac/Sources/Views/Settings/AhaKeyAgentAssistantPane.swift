@@ -77,6 +77,7 @@ struct AhaKeyAgentAssistantPane: View {
                 .padding(.top, 12)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .featureCoachTip(.agentLinkageFirst, isActive: !isLinkageReady, alignment: .topTrailing)
         .onAppear { agentManager.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: VibeBarPetAppearanceSettings.didChangeNotification)) { _ in
             petAppearance = VibeBarPetAppearanceSettings.appearance

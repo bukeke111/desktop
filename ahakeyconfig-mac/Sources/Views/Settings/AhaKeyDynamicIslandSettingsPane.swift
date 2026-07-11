@@ -63,6 +63,7 @@ struct AhaKeyDynamicIslandSettingsPane: View {
             .padding(.top, 20)
             .padding(.bottom, 28)
         }
+        .featureCoachTip(.islandFirst, isActive: true, alignment: .topTrailing)
     }
 
     /// 显示子页：保留空壳，后续接信息密度等能力。

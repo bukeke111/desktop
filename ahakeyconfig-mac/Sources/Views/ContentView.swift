@@ -22,6 +22,7 @@ struct ContentView: View {
                 ) { _, _ in
                     unifiedOnboardingCompleted = true
                     voiceRelay.suppressPermissionOnboarding(for: 60)
+                    FeatureCoachTipController.shared.refreshInterested()
                 }
                 .transition(.opacity)
                 .zIndex(20)
@@ -41,8 +42,15 @@ struct ContentView: View {
             if allGranted {
                 unifiedOnboardingCompleted = true
                 voiceRelay.showsPermissionOnboarding = false
+                FeatureCoachTipController.shared.refreshInterested()
             } else if shouldShowUnifiedOnboarding {
                 voiceRelay.suppressPermissionOnboarding(for: 60)
+            }
+        }
+        .onChange(of: unifiedOnboardingCompleted) { completed in
+            if completed {
+                // 全屏引导结束（含重放后再次完成）：主壳早已挂载，需主动唤醒气泡 tip。
+                FeatureCoachTipController.shared.refreshInterested()
             }
         }
     }
