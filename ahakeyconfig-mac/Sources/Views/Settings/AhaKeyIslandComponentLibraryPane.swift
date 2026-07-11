@@ -18,7 +18,7 @@ struct AhaKeyIslandComponentLibraryPane: View {
                 Text("展开岛模块")
                     .font(AhakeySettingsTheme.sectionTitleFont)
                     .foregroundStyle(AhakeySettingsTheme.secondaryText)
-                Text("组件库只影响悬停展开后的面板；常驻岛左/右槽请在「常驻岛配置」中设置。四键与 OLED Pet 可点进进一步配置。")
+                Text("组件库只影响悬停展开后的面板；常驻岛左/右槽请在「常驻岛配置」中设置。四键与 OLED Pet 可点进进一步配置；皮肤与图标在 Agent · 设置。")
                     .font(AhakeySettingsTheme.rowSubtitleFont)
                     .foregroundStyle(AhakeySettingsTheme.tertiaryText)
             }
@@ -32,7 +32,7 @@ struct AhaKeyIslandComponentLibraryPane: View {
             enabledSection
             disabledSection
 
-            Text("OLED Pet 为展开岛核心模块，不可关闭。调整顺序会影响展开岛自上而下的布局。")
+            Text("OLED Pet 为展开岛核心模块，不可关闭。点进可配置信息层、尺寸、动画与 GIF；皮肤与图标在 Agent · 设置。")
                 .font(.caption)
                 .foregroundStyle(AhakeySettingsTheme.tertiaryText)
         }
@@ -143,7 +143,9 @@ struct AhaKeyIslandComponentLibraryPane: View {
                                     .background(Capsule().fill(Color.orange.opacity(0.15)))
                             }
                         }
-                        Text(detail == nil ? module.detail : "点击配置 · \(module.detail)")
+                        Text(module == .oledPet
+                             ? "点击配置 · 信息层、尺寸、动画与素材"
+                             : (detail == nil ? module.detail : "点击配置 · \(module.detail)"))
                             .font(AhakeySettingsTheme.rowSubtitleFont)
                             .foregroundStyle(AhakeySettingsTheme.secondaryText)
                     }

@@ -39,6 +39,27 @@ final class StudioNavigationRouter {
         )
     }
 
+    func selectAgentSection(_ section: AhaKeyAgentConfigSection) {
+        NotificationCenter.default.post(
+            name: .ahaKeySettingsSelectTab,
+            object: nil,
+            userInfo: [
+                StudioNavigationUserInfoKey.tab: AhaKeySettingsTab.agent.rawValue,
+                StudioNavigationUserInfoKey.agentSection: section.rawValue
+            ]
+        )
+    }
+
+    /// 打开 Agent · 设置（Pet 外观主入口）。
+    func openPetAppearanceSettings() {
+        selectAgentSection(.general)
+    }
+
+    /// 兼容旧调用名。
+    func openOledPetSettings() {
+        openPetAppearanceSettings()
+    }
+
     /// 打开左下角「我的设备」详情页。
     func openDeviceManagement(showDetail: Bool = true) {
         NotificationCenter.default.post(
@@ -48,8 +69,20 @@ final class StudioNavigationRouter {
         )
     }
 
-    func openUserCenter() {
-        NotificationCenter.default.post(name: .ahaKeyOpenUserCenter, object: nil)
+    func openUserCenter(section: AhaKeyUserCenterSection = .account) {
+        NotificationCenter.default.post(
+            name: .ahaKeyOpenUserCenter,
+            object: nil,
+            userInfo: [StudioNavigationUserInfoKey.userCenterSection: section.rawValue]
+        )
+    }
+
+    func openPluginMarket(section: AhakeyPluginMarketSection = .mine) {
+        NotificationCenter.default.post(
+            name: .ahaKeyOpenPluginMarket,
+            object: nil,
+            userInfo: [StudioNavigationUserInfoKey.pluginMarketSection: section.rawValue]
+        )
     }
 }
 
@@ -60,6 +93,10 @@ enum StudioNavigationUserInfoKey {
     static let workbenchTab = "workbenchTab"
     static let keyRole = "keyRole"
     static let openDeviceDetail = "openDeviceDetail"
+    static let agentSection = "agentSection"
+    static let dynamicIslandRoute = "dynamicIslandRoute"
+    static let userCenterSection = "userCenterSection"
+    static let pluginMarketSection = "pluginMarketSection"
 }
 
 extension Notification.Name {
@@ -70,6 +107,7 @@ extension Notification.Name {
     static let ahaKeyReopenMainWindow = Notification.Name("lab.jawa.ahakeyconfig.reopenMainWindow")
     static let ahaKeyOpenUserCenter = Notification.Name("lab.jawa.ahakeyconfig.openUserCenter")
     static let ahaKeyOpenMyDevices = Notification.Name("lab.jawa.ahakeyconfig.openMyDevices")
+    static let ahaKeyOpenPluginMarket = Notification.Name("lab.jawa.ahakeyconfig.openPluginMarket")
 }
 
 /// 监听重新打开主窗口请求；并把 `openWindow` 注册到 AppDelegate，避免主窗口关闭后无人响应。

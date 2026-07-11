@@ -36,8 +36,10 @@ struct KeyboardCanvasLayout {
     let magneticPortX: CGFloat
     let magneticSide: CGFloat
     let oledX: CGFloat
+    let oledY: CGFloat
     let oledW: CGFloat
     let lightBarXGen2: CGFloat
+    let lightBarY: CGFloat
     let lightBarWGen2: CGFloat
     let lightBarX1: CGFloat
     let lightBarWX1: CGFloat
@@ -66,8 +68,10 @@ struct KeyboardCanvasLayout {
         magneticPortX: 75.5,
         magneticSide: 20,
         oledX: 71.3,
+        oledY: 7.7,
         oledW: 24.2,
         lightBarXGen2: 9.5,
+        lightBarY: 7.7,
         lightBarWGen2: 56.5,
         lightBarX1: 10.2,
         lightBarWX1: 56.3
@@ -85,8 +89,10 @@ struct KeyboardCanvasLayout {
         magneticPortX: 88.0,
         magneticSide: 20,
         oledX: 83.8,
+        oledY: 7.7,
         oledW: 24.2,
         lightBarXGen2: 9.5,
+        lightBarY: 7.7,
         lightBarWGen2: 68.0,
         lightBarX1: 10.2,
         lightBarWX1: 56.3

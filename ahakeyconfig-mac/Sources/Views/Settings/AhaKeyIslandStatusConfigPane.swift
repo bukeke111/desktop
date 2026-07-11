@@ -197,7 +197,7 @@ struct AhaKeyIslandStatusConfigPane: View {
                                 .foregroundStyle(AhakeySettingsTheme.tertiaryText)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 2)
-                                .background(Capsule().fill(Color.white.opacity(0.06)))
+                                .background(Capsule().fill(AhakeySettingsTheme.controlFill))
                         }
                         Text("会话列表在胶囊中的展示规则（即将推出）")
                             .font(AhakeySettingsTheme.rowSubtitleFont)

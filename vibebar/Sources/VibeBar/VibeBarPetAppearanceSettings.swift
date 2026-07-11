@@ -2,22 +2,24 @@ import Foundation
 import SwiftUI
 
 public enum VibeBarPetSkin: String, CaseIterable, Identifiable, Codable, Sendable {
-    case classicEmoji
+    /// 默认：色点 + 几何符号。
     case minimalDot
+    /// 可选：状态 emoji，支持按状态自定义图标。
+    case classicEmoji
 
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
-        case .classicEmoji: "经典猫咪"
         case .minimalDot: "极简圆点"
+        case .classicEmoji: "状态 emoji"
         }
     }
 
     public var detail: String {
         switch self {
-        case .classicEmoji: "状态 emoji（默认）"
-        case .minimalDot: "色点 + 符号"
+        case .minimalDot: "默认 · 色点 + 符号"
+        case .classicEmoji: "可选 · 图标可自定义"
         }
     }
 
@@ -137,7 +139,7 @@ public struct VibeBarPetAppearance: Codable, Equatable, Sendable {
     public var customAssetPath: String?
 
     public static let `default` = VibeBarPetAppearance(
-        skinId: .classicEmoji,
+        skinId: .minimalDot,
         showsTaskTitle: true,
         showsProgress: true,
         showsStatusLabel: true,

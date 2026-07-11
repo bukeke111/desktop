@@ -186,7 +186,7 @@ struct AhaKeyIslandKeyboardCanvasView: View {
         let part = AhaKeyStudioPart.lightBar
         let rect = frame(
             isGen2 ? layout.lightBarXGen2 : layout.lightBarX1,
-            4.5,
+            layout.lightBarY,
             isGen2 ? layout.lightBarWGen2 : layout.lightBarWX1,
             isGen2 ? 10.8 : 8.6,
             width: width,
@@ -260,7 +260,7 @@ struct AhaKeyIslandKeyboardCanvasView: View {
 
     private func oledButton(width: CGFloat, height: CGFloat) -> some View {
         let part = AhaKeyStudioPart.oledDisplay
-        let rect = frame(layout.oledX, 7.7, layout.oledW, 13.4, width: width, height: height)
+        let rect = frame(layout.oledX, layout.oledY, layout.oledW, 13.4, width: width, height: height)
         return Button {
             onSelect(part)
         } label: {

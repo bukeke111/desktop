@@ -174,7 +174,7 @@ struct AhaKeyIslandLeftSlotOptionCard: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(isSelected ? Color.white.opacity(0.55) : Color.white.opacity(0.06), lineWidth: isSelected ? 1.2 : 1)
+                    .stroke(isSelected ? AhakeySettingsTheme.accentBlue.opacity(0.55) : AhakeySettingsTheme.divider, lineWidth: isSelected ? 1.2 : 1)
             )
         }
         .buttonStyle(.plain)
@@ -242,7 +242,7 @@ struct AhaKeyIslandRightSlotOptionCard: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(isSelected ? Color.white.opacity(0.55) : Color.white.opacity(0.06), lineWidth: isSelected ? 1.2 : 1)
+                    .stroke(isSelected ? AhakeySettingsTheme.accentBlue.opacity(0.55) : AhakeySettingsTheme.divider, lineWidth: isSelected ? 1.2 : 1)
             )
         }
         .buttonStyle(.plain)
@@ -311,12 +311,12 @@ struct AhaKeyIslandStateKindPicker: View {
                                 .font(.system(size: 8, weight: .bold))
                         }
                     }
-                    .foregroundStyle(isSelected ? Color.black.opacity(0.88) : Color.white.opacity(0.78))
+                    .foregroundStyle(isSelected ? AhakeySettingsTheme.primaryText : AhakeySettingsTheme.secondaryText)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
                     .background(
                         Capsule(style: .continuous)
-                            .fill(isSelected ? Color(red: 0.93, green: 0.91, blue: 0.88) : Color.black.opacity(0.28))
+                            .fill(isSelected ? AhakeySettingsTheme.cardBackground : AhakeySettingsTheme.controlFill)
                     )
                 }
                 .buttonStyle(.plain)

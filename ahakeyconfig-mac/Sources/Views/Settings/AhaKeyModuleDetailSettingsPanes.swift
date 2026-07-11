@@ -186,7 +186,7 @@ struct AhaKeyKeyPadSettingsPane: View {
                                     .fill(Color(hex: item.hex) ?? .gray)
                                     .frame(width: 22, height: 22)
                                     .overlay(
-                                        Circle().stroke(Color.white.opacity(slot.tintHex == item.hex ? 0.9 : 0.15), lineWidth: slot.tintHex == item.hex ? 2 : 1)
+                                        Circle().stroke(slot.tintHex == item.hex ? AhakeySettingsTheme.primaryText : AhakeySettingsTheme.divider, lineWidth: slot.tintHex == item.hex ? 2 : 1)
                                     )
                             }
                             .buttonStyle(.plain)
@@ -236,20 +236,17 @@ struct AhaKeyKeyPadSettingsPane: View {
     }
 }
 
-/// OLED Pet 二级设置：皮肤 / 信息层 / 动画 / 状态覆盖 / 自定义素材。
-struct AhaKeyOledPetSettingsPane: View {
-    @ObservedObject var state: VibeBarState
-    let brandName: String
-    var onBack: () -> Void
+/// Agent · 设置：仅皮肤与状态图标。
+struct AhaKeyPetAppearanceEditor: View {
+    var agentTaskTitle: String = ""
 
     @State private var appearance = VibeBarPetAppearanceSettings.appearance
     @State private var previewStatus: VibeBarAgentStatus = .thinking
-    @State private var showAdvanced = false
     @State private var statusMessage: String?
 
     var body: some View {
-        AhakeyWrappedSettingsPane(title: "OLED Pet", brandName: brandName, onBack: onBack) {
-            Text("配置展开岛中央 Pet 的皮肤、信息层与动画。自定义 GIF 仅软件岛显示，不写入硬件。")
+        VStack(alignment: .leading, spacing: 16) {
+            Text("选择极简圆点（默认）或状态 emoji，并可自定义各状态图标。动画、尺寸、信息层与 GIF 请到灵动岛 · 组件库 · OLED Pet。")
                 .font(AhakeySettingsTheme.rowSubtitleFont)
                 .foregroundStyle(AhakeySettingsTheme.secondaryText)
 
@@ -261,15 +258,16 @@ struct AhaKeyOledPetSettingsPane: View {
 
             previewCard
             skinCard
-            layoutCard
-            animationCard
-            advancedCard
-            customAssetCard
+            if appearance.skinId == .classicEmoji {
+                emojiCustomizeCard
+            }
 
-            Button("重置为默认") {
-                VibeBarPetAppearanceSettings.resetToDefaults()
-                reload()
-                statusMessage = "已恢复默认 Pet 外观"
+            Button("重置皮肤与图标") {
+                commit { value in
+                    value.skinId = .minimalDot
+                    value.statusOverrides = [:]
+                }
+                statusMessage = "已恢复默认皮肤与图标"
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) { statusMessage = nil }
             }
             .buttonStyle(.bordered)
@@ -314,12 +312,12 @@ struct AhaKeyOledPetSettingsPane: View {
         case .thinking: return "Analyzing context"
         case .coding: return "Generating changes"
         case .approval: return "Waiting for your confirm"
-        default: return state.agentTaskTitle.isEmpty ? "Ready for next task" : state.agentTaskTitle
+        default: return agentTaskTitle.isEmpty ? "Ready for next task" : agentTaskTitle
         }
     }
 
     private var skinCard: some View {
-        AhakeySettingsCard(sectionTitle: "皮肤") {
+        AhakeySettingsCard(sectionTitle: "外观模式") {
             HStack(spacing: 10) {
                 ForEach(VibeBarPetSkin.allCases) { skin in
                     Button {
@@ -344,7 +342,7 @@ struct AhaKeyOledPetSettingsPane: View {
                         )
                         .overlay(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .stroke(appearance.skinId == skin ? Color.white.opacity(0.55) : Color.white.opacity(0.06), lineWidth: appearance.skinId == skin ? 1.2 : 1)
+                                .stroke(appearance.skinId == skin ? AhakeySettingsTheme.accentBlue.opacity(0.55) : AhakeySettingsTheme.divider, lineWidth: appearance.skinId == skin ? 1.2 : 1)
                         )
                     }
                     .buttonStyle(.plain)
@@ -355,8 +353,154 @@ struct AhaKeyOledPetSettingsPane: View {
         }
     }
 
+    private var emojiCustomizeCard: some View {
+        AhakeySettingsCard(sectionTitle: "自定义状态图标") {
+            Text("为各 Agent 状态填写 emoji 或符号；留空则使用默认状态 emoji。")
+                .font(AhakeySettingsTheme.rowSubtitleFont)
+                .foregroundStyle(AhakeySettingsTheme.secondaryText)
+                .padding(.horizontal, AhakeySettingsTheme.rowPaddingH)
+                .padding(.top, 12)
+
+            ForEach(VibeBarAgentStatus.allCases) { status in
+                statusGlyphRow(status)
+                if status != VibeBarAgentStatus.allCases.last {
+                    AhakeySettingsCardDivider()
+                }
+            }
+        }
+    }
+
+    private func statusGlyphRow(_ status: VibeBarAgentStatus) -> some View {
+        let override = appearance.statusOverrides[status.rawValue] ?? VibeBarPetStatusOverride()
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text(appearance.glyph(for: status))
+                    .font(.system(size: 18))
+                    .frame(width: 28)
+                Text(status.title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(AhakeySettingsTheme.secondaryText)
+                Spacer(minLength: 0)
+                Text("默认 \(status.petEmoji)")
+                    .font(.system(size: 10))
+                    .foregroundStyle(AhakeySettingsTheme.tertiaryText)
+            }
+
+            TextField("自定义 emoji / 符号", text: Binding(
+                get: { override.glyph ?? "" },
+                set: { text in
+                    commit { appearance in
+                        var map = appearance.statusOverrides
+                        var value = map[status.rawValue] ?? VibeBarPetStatusOverride()
+                        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        value.glyph = trimmed.isEmpty ? nil : trimmed
+                        if value.glyph == nil && value.animationStyle == nil {
+                            map.removeValue(forKey: status.rawValue)
+                        } else {
+                            map[status.rawValue] = value
+                        }
+                        appearance.statusOverrides = map
+                    }
+                }
+            ))
+            .textFieldStyle(.roundedBorder)
+        }
+        .padding(.horizontal, AhakeySettingsTheme.rowPaddingH)
+        .padding(.vertical, 8)
+    }
+
+    private func commit(_ mutate: (inout VibeBarPetAppearance) -> Void) {
+        VibeBarPetAppearanceSettings.update(mutate)
+        reload()
+        NotificationCenter.default.post(name: .ahaKeyIslandAppearanceApplyRequested, object: nil)
+    }
+
+    private func reload() {
+        appearance = VibeBarPetAppearanceSettings.appearance
+    }
+}
+
+/// 灵动岛 · 组件库 · OLED Pet：信息层、尺寸、动画、自定义 GIF。
+struct AhaKeyOledPetIslandSettingsEditor: View {
+    @State private var appearance = VibeBarPetAppearanceSettings.appearance
+    @State private var showAdvanced = false
+    @State private var statusMessage: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("配置展开岛 Pet 的信息层、尺寸、动画与软件岛 GIF。皮肤与状态图标请到 Agent · 设置。")
+                .font(AhakeySettingsTheme.rowSubtitleFont)
+                .foregroundStyle(AhakeySettingsTheme.secondaryText)
+
+            Button {
+                StudioNavigationRouter.shared.openPetAppearanceSettings()
+            } label: {
+                HStack {
+                    Text("去 Agent · 设置改外观（皮肤 / 图标）")
+                        .font(AhakeySettingsTheme.rowTitleFont)
+                        .foregroundStyle(AhakeySettingsTheme.accentBlue)
+                    Spacer()
+                    Image(systemName: "arrow.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(AhakeySettingsTheme.accentBlue)
+                }
+                .padding(.horizontal, AhakeySettingsTheme.rowPaddingH)
+                .padding(.vertical, 12)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(AhakeySettingsTheme.controlFill)
+                )
+            }
+            .buttonStyle(.plain)
+
+            if let statusMessage {
+                Text(statusMessage)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(AhakeySettingsTheme.accentBlue)
+            }
+
+            layoutCard
+            sizeCard
+            animationCard
+            advancedCard
+            customAssetCard
+
+            Button("重置岛侧设置") {
+                commit { value in
+                    let defaults = VibeBarPetAppearance.default
+                    value.showsStatusLabel = defaults.showsStatusLabel
+                    value.showsTaskTitle = defaults.showsTaskTitle
+                    value.showsProgress = defaults.showsProgress
+                    value.petSize = defaults.petSize
+                    value.animationStyle = defaults.animationStyle
+                    value.animationSpeed = defaults.animationSpeed
+                    value.customAssetPath = nil
+                    // 保留皮肤与图标覆盖，只清动画覆盖
+                    var map = value.statusOverrides
+                    for key in Array(map.keys) {
+                        guard var entry = map[key] else { continue }
+                        entry.animationStyle = nil
+                        if entry.glyph == nil {
+                            map.removeValue(forKey: key)
+                        } else {
+                            map[key] = entry
+                        }
+                    }
+                    value.statusOverrides = map
+                }
+                statusMessage = "已恢复默认岛侧设置"
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { statusMessage = nil }
+            }
+            .buttonStyle(.bordered)
+        }
+        .onAppear(perform: reload)
+        .onReceive(NotificationCenter.default.publisher(for: VibeBarPetAppearanceSettings.didChangeNotification)) { _ in
+            reload()
+        }
+    }
+
     private var layoutCard: some View {
-        AhakeySettingsCard(sectionTitle: "信息层与尺寸") {
+        AhakeySettingsCard(sectionTitle: "信息层") {
             AhakeySettingsToggleRow(
                 title: "显示状态名",
                 subtitle: nil,
@@ -383,9 +527,13 @@ struct AhaKeyOledPetSettingsPane: View {
                     set: { value in commit { $0.showsProgress = value } }
                 )
             )
-            AhakeySettingsCardDivider()
+        }
+    }
+
+    private var sizeCard: some View {
+        AhakeySettingsCard(sectionTitle: "尺寸") {
             HStack {
-                Text("尺寸")
+                Text("Pet 尺寸")
                     .font(AhakeySettingsTheme.rowTitleFont)
                     .foregroundStyle(AhakeySettingsTheme.primaryText)
                 Spacer()
@@ -453,16 +601,16 @@ struct AhaKeyOledPetSettingsPane: View {
     }
 
     private var advancedCard: some View {
-        AhakeySettingsCard(sectionTitle: "高级 · 按状态覆盖") {
+        AhakeySettingsCard(sectionTitle: "高级 · 按状态动画覆盖") {
             DisclosureGroup(isExpanded: $showAdvanced) {
                 ForEach(VibeBarAgentStatus.allCases) { status in
-                    statusOverrideRow(status)
+                    statusAnimationRow(status)
                     if status != VibeBarAgentStatus.allCases.last {
                         AhakeySettingsCardDivider()
                     }
                 }
             } label: {
-                Text(showAdvanced ? "收起状态覆盖表" : "展开状态覆盖表")
+                Text(showAdvanced ? "收起状态动画表" : "展开状态动画表")
                     .font(AhakeySettingsTheme.rowTitleFont)
                     .foregroundStyle(AhakeySettingsTheme.primaryText)
             }
@@ -471,59 +619,36 @@ struct AhaKeyOledPetSettingsPane: View {
         }
     }
 
-    private func statusOverrideRow(_ status: VibeBarAgentStatus) -> some View {
+    private func statusAnimationRow(_ status: VibeBarAgentStatus) -> some View {
         let override = appearance.statusOverrides[status.rawValue] ?? VibeBarPetStatusOverride()
-        return VStack(alignment: .leading, spacing: 8) {
+        return HStack {
             Text(status.title)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(AhakeySettingsTheme.secondaryText)
-
-            HStack {
-                TextField("覆盖表情/符号", text: Binding(
-                    get: { override.glyph ?? "" },
-                    set: { text in
-                        commit { appearance in
-                            var map = appearance.statusOverrides
-                            var value = map[status.rawValue] ?? VibeBarPetStatusOverride()
-                            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                            value.glyph = trimmed.isEmpty ? nil : trimmed
-                            if value.glyph == nil && value.animationStyle == nil {
-                                map.removeValue(forKey: status.rawValue)
-                            } else {
-                                map[status.rawValue] = value
-                            }
-                            appearance.statusOverrides = map
+            Spacer()
+            Picker("动画", selection: Binding(
+                get: { override.animationStyle?.rawValue ?? "inherit" },
+                set: { raw in
+                    commit { appearance in
+                        var map = appearance.statusOverrides
+                        var value = map[status.rawValue] ?? VibeBarPetStatusOverride()
+                        value.animationStyle = raw == "inherit" ? nil : VibeBarPetAnimationStyle(rawValue: raw)
+                        if value.glyph == nil && value.animationStyle == nil {
+                            map.removeValue(forKey: status.rawValue)
+                        } else {
+                            map[status.rawValue] = value
                         }
-                    }
-                ))
-                .textFieldStyle(.roundedBorder)
-
-                Picker("动画", selection: Binding(
-                    get: {
-                        override.animationStyle?.rawValue ?? "inherit"
-                    },
-                    set: { raw in
-                        commit { appearance in
-                            var map = appearance.statusOverrides
-                            var value = map[status.rawValue] ?? VibeBarPetStatusOverride()
-                            value.animationStyle = raw == "inherit" ? nil : VibeBarPetAnimationStyle(rawValue: raw)
-                            if value.glyph == nil && value.animationStyle == nil {
-                                map.removeValue(forKey: status.rawValue)
-                            } else {
-                                map[status.rawValue] = value
-                            }
-                            appearance.statusOverrides = map
-                        }
-                    }
-                )) {
-                    Text("跟随全局").tag("inherit")
-                    ForEach(VibeBarPetAnimationStyle.allCases) { style in
-                        Text(style.title).tag(style.rawValue)
+                        appearance.statusOverrides = map
                     }
                 }
-                .labelsHidden()
-                .frame(width: 110)
+            )) {
+                Text("跟随全局").tag("inherit")
+                ForEach(VibeBarPetAnimationStyle.allCases) { style in
+                    Text(style.title).tag(style.rawValue)
+                }
             }
+            .labelsHidden()
+            .frame(width: 110)
         }
         .padding(.horizontal, AhakeySettingsTheme.rowPaddingH)
         .padding(.vertical, 8)
@@ -572,5 +697,18 @@ struct AhaKeyOledPetSettingsPane: View {
 
     private func reload() {
         appearance = VibeBarPetAppearanceSettings.appearance
+    }
+}
+
+/// 灵动岛 · 组件库 → OLED Pet 子页。
+struct AhaKeyOledPetSettingsPane: View {
+    @ObservedObject var state: VibeBarState
+    let brandName: String
+    var onBack: () -> Void
+
+    var body: some View {
+        AhakeyWrappedSettingsPane(title: "OLED Pet", brandName: brandName, onBack: onBack) {
+            AhaKeyOledPetIslandSettingsEditor()
+        }
     }
 }

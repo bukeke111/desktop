@@ -59,8 +59,8 @@ git push origin v0.2.1
 ## 现在哪一版是「界面最新」？
 
 - 分支：`ui/develop`  
-- 版本标签：`v0.3.0`（硬件 Studio + 我的设备）  
-- Release 页：仓库的 Releases 里搜 `v0.3.0`  
+- 版本标签：`v0.4.0`（语音 / Agent / 用户中心弹窗 / 插件市场商店风）  
+- Release 页：仓库的 Releases 里搜 `v0.4.0`  
 
 更细的更新列表看：`CHANGELOG.md`。
 

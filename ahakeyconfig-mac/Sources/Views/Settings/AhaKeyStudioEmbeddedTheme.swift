@@ -1,19 +1,19 @@
 import SwiftUI
 
-/// Dark settings chrome for `AhaKeyStudioView` when embedded in Settings hardware tab.
+/// 嵌入 Settings 硬件 Tab 的 Studio 色板；与 `AhakeySettingsTheme` 共用自适应 token。
 enum AhaKeyStudioEmbeddedTheme {
-    static let windowBackground = Color(red: 0.11, green: 0.11, blue: 0.12)
-    static let contentBackground = Color(red: 0.11, green: 0.11, blue: 0.12)
-    static let cardBackground = Color(red: 0.16, green: 0.16, blue: 0.17)
-    static let cardHover = Color(red: 0.19, green: 0.19, blue: 0.20)
+    static var windowBackground: Color { AhakeySettingsTheme.windowBackground }
+    static var contentBackground: Color { AhakeySettingsTheme.contentBackground }
+    static var cardBackground: Color { AhakeySettingsTheme.cardBackground }
+    static var cardHover: Color { AhakeySettingsTheme.cardHover }
 
-    static let primaryText = Color.white.opacity(0.95)
-    static let secondaryText = Color.white.opacity(0.45)
-    static let tertiaryText = Color.white.opacity(0.32)
+    static var primaryText: Color { AhakeySettingsTheme.primaryText }
+    static var secondaryText: Color { AhakeySettingsTheme.secondaryText }
+    static var tertiaryText: Color { AhakeySettingsTheme.tertiaryText }
 
-    static let accentBlue = Color(red: 0.04, green: 0.52, blue: 1.0)
-    static let divider = Color.white.opacity(0.06)
-    static let controlFill = Color.white.opacity(0.10)
+    static var accentBlue: Color { AhakeySettingsTheme.accentBlue }
+    static var divider: Color { AhakeySettingsTheme.divider }
+    static var controlFill: Color { AhakeySettingsTheme.controlFill }
 }
 
 enum AhaKeyStudioPresentation {

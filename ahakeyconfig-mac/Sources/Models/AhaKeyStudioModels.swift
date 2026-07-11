@@ -192,7 +192,12 @@ enum AhaKeyStudioPart: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .oledDisplay: "LCD"
         case .magneticPort: "磁吸"
-        default: title
+        case .key1: "K1"
+        case .key2: "K2"
+        case .key3: "K3"
+        case .key4: "K4"
+        case .lightBar: "灯条"
+        case .toggleSwitch: "拨杆"
         }
     }
 }
@@ -714,6 +719,17 @@ enum MacroAction: UInt8, Codable, CaseIterable, Identifiable {
         case .upKey: return "松开"
         case .delay: return "延时"
         case .upAllKeys: return "全部松开"
+        }
+    }
+
+    /// 窄 Inspector 宏行用的短标签。
+    var shortTitle: String {
+        switch self {
+        case .noOp: return "空"
+        case .downKey: return "按下"
+        case .upKey: return "松开"
+        case .delay: return "延时"
+        case .upAllKeys: return "全松"
         }
     }
 

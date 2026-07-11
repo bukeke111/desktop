@@ -17,6 +17,7 @@ struct InspectorSection<Content: View>: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
             .clipped()
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)

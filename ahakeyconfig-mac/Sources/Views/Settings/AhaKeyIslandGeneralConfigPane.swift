@@ -183,7 +183,7 @@ struct AhaKeyIslandGeneralConfigPane: View {
                             .foregroundStyle(AhakeySettingsTheme.tertiaryText)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 2)
-                            .background(Capsule().fill(Color.white.opacity(0.06)))
+                            .background(Capsule().fill(AhakeySettingsTheme.controlFill))
                     }
                     if let subtitle, !subtitle.isEmpty {
                         Text(subtitle)

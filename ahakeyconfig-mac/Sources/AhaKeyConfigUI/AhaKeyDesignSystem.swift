@@ -1,27 +1,37 @@
 import SwiftUI
 
-public enum AhaKeyAppearanceMode: String {
+public enum AhaKeyAppearanceMode: String, CaseIterable, Identifiable {
+    case system
     case light
     case dark
 
     public static let storageKey = "AhaKey.AppearanceMode"
 
+    /// 新安装默认深色；已有用户保留其持久化选择。
+    public static let defaultMode: AhaKeyAppearanceMode = .dark
+
+    public var id: String { rawValue }
+
     public var title: String {
         switch self {
-        case .light: return "白天模式"
-        case .dark: return "黑夜模式"
+        case .system: return "跟随系统"
+        case .light: return "浅色"
+        case .dark: return "深色"
         }
     }
 
     public var systemImage: String {
         switch self {
+        case .system: return "circle.lefthalf.filled"
         case .light: return "sun.max"
         case .dark: return "moon.fill"
         }
     }
 
-    public var colorScheme: ColorScheme {
+    /// `nil` 表示跟随系统外观。
+    public var colorScheme: ColorScheme? {
         switch self {
+        case .system: return nil
         case .light: return .light
         case .dark: return .dark
         }
@@ -29,8 +39,9 @@ public enum AhaKeyAppearanceMode: String {
 
     public var next: AhaKeyAppearanceMode {
         switch self {
+        case .system: return .light
         case .light: return .dark
-        case .dark: return .light
+        case .dark: return .system
         }
     }
 }

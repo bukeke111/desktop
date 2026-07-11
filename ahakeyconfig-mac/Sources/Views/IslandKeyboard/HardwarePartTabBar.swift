@@ -9,13 +9,13 @@ struct HardwarePartTabBar: View {
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: 4) {
                 ForEach(parts) { part in
                     partButton(part)
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
         }
         .background(isEmbedded ? AhaKeyStudioEmbeddedTheme.cardBackground : Color(nsColor: .controlBackgroundColor).opacity(0.55))
     }
@@ -26,9 +26,9 @@ struct HardwarePartTabBar: View {
         return Button {
             selection = part
         } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
                 Image(systemName: part.systemImage)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 10, weight: .semibold))
                 Text(part.tabTitle)
                     .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
                     .lineLimit(1)
@@ -43,8 +43,8 @@ struct HardwarePartTabBar: View {
                     ? (isEmbedded ? AhaKeyStudioEmbeddedTheme.primaryText : Color.primary)
                     : (isEmbedded ? AhaKeyStudioEmbeddedTheme.secondaryText : Color.secondary)
             )
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 6)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(

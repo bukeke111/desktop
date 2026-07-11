@@ -1,54 +1,29 @@
 import SwiftUI
+import VibeBar
 
 struct VoiceInputWorkspacePane: View {
-    @Binding var showsAdvanced: Bool
-    let brandName: String
+    @State private var configSection: AhaKeyVoiceInputConfigSection = .history
 
     var body: some View {
-        Group {
-            if showsAdvanced {
-                AhakeyWrappedSettingsPane(
-                    title: "高级语音设置",
-                    brandName: brandName,
-                    onBack: { showsAdvanced = false }
-                ) {
-                    Text("虚拟键盘高级路由设置将在硬件 Tab 中配置。")
-                        .font(.callout)
-                        .foregroundStyle(AhakeySettingsTheme.secondaryText)
-                }
-            } else {
-                mainWorkspace
-            }
-        }
-    }
+        ScrollView(.vertical, showsIndicators: true) {
+            VStack(alignment: .leading, spacing: 20) {
+                AhaKeyVoiceInputSectionPicker(selection: $configSection)
 
-    private var mainWorkspace: some View {
-        AhakeySettingsDetailScaffold(title: "语音输入", brandName: brandName) {
-            VoiceClientWorkspaceSection(
-                labels: VoiceClientWorkspaceSection.studioDefault,
-                presentation: .settingsCards
-            )
-
-            AhakeySettingsCard(sectionTitle: "更多") {
-                Button {
-                    showsAdvanced = true
-                    StudioNavigationRouter.shared.navigate(to: .voice)
-                } label: {
-                    HStack {
-                        Text("高级设置")
-                            .font(AhakeySettingsTheme.rowTitleFont)
-                            .foregroundStyle(AhakeySettingsTheme.primaryText)
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(AhakeySettingsTheme.tertiaryText)
-                    }
-                    .padding(.horizontal, AhakeySettingsTheme.rowPaddingH)
-                    .padding(.vertical, 12)
+                switch configSection {
+                case .history:
+                    AhaKeyVoiceHistoryPane()
+                case .dictionary:
+                    AhaKeyVoiceDictionaryPane()
+                case .general:
+                    AhaKeyVoiceGeneralConfigPane()
                 }
-                .buttonStyle(.plain)
             }
+            .padding(.horizontal, AhakeySettingsTheme.contentPadding)
+            .padding(.top, 20)
+            .padding(.bottom, 28)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(AhakeySettingsTheme.contentBackground)
     }
 }
 
@@ -63,9 +38,11 @@ struct HardwareStudioHost: View {
 
 struct AgentWorkbenchHost: View {
     @ObservedObject var bleManager: AhaKeyBLEManager
+    @ObservedObject var islandState: VibeBarState
+    @Binding var section: AhaKeyAgentConfigSection
 
     var body: some View {
-        AhaKeyWorkbenchView(bleManager: bleManager, embeddedInSettings: true)
+        AhaKeyAgentWorkspacePane(bleManager: bleManager, islandState: islandState, section: $section)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

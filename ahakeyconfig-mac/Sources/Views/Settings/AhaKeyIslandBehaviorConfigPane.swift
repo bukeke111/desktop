@@ -164,7 +164,7 @@ struct AhaKeyIslandBehaviorConfigPane: View {
                             .foregroundStyle(AhakeySettingsTheme.tertiaryText)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(Capsule().fill(Color.white.opacity(0.06)))
+                            .background(Capsule().fill(AhakeySettingsTheme.controlFill))
                     }
                     Text("更换机身材质、灯效主题与键帽风格")
                         .font(AhakeySettingsTheme.rowSubtitleFont)
@@ -211,7 +211,7 @@ struct AhaKeyIslandBehaviorConfigPane: View {
                             .foregroundStyle(AhakeySettingsTheme.tertiaryText)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 2)
-                            .background(Capsule().fill(Color.white.opacity(0.06)))
+                            .background(Capsule().fill(AhakeySettingsTheme.controlFill))
                     }
                     if let subtitle, !subtitle.isEmpty {
                         Text(subtitle)

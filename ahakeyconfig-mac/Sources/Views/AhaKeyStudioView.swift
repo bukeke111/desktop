@@ -1206,7 +1206,7 @@ struct AhaKeyStudioView: View {
                         }
                         .pickerStyle(.menu)
                         .labelsHidden()
-                        .frame(maxWidth: 132, alignment: .trailing)
+                        .frame(maxWidth: 120, alignment: .trailing)
                         .layoutPriority(1)
                     }
                 } else {
@@ -1296,15 +1296,15 @@ struct AhaKeyStudioView: View {
     }
 
     /// 语音键绑定方法（独立于「按键配置」模块，位于其下方）。
+    /// 「按一下开始，再按一下结束」等操作说明收纳在问号帮助中，主区只保留绑定控件。
     @ViewBuilder
     private func voiceBindingSection(for key: AhaKeyKeyDraft) -> some View {
         let preset = displayedVoicePreset(for: key)
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 8) {
-                Label("按一下开始，再按一下结束", systemImage: "hand.tap.fill")
+                Text("短按绑定")
                     .font(.callout.weight(.semibold))
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(isEmbedded ? AhaKeyStudioEmbeddedTheme.primaryText : .primary)
                 Spacer(minLength: 4)
                 InspectorHelpButton(
                     title: "绑定说明 · \(preset.title)",
@@ -1337,11 +1337,12 @@ struct AhaKeyStudioView: View {
                     .foregroundStyle(.secondary)
             }
             Picker("", selection: selectedKeyBindingModeBinding) {
-                Text("单键 / 组合键").tag(KeyBindingMode.shortcut)
+                Text("快捷键").tag(KeyBindingMode.shortcut)
                 Text("宏").tag(KeyBindingMode.macro)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
+            .controlSize(.small)
             .disabled(key.role == .voice && displayedVoicePreset(for: key) != .custom)
             if key.usesMacro {
                 macroEditor(for: key)
@@ -1360,6 +1361,8 @@ struct AhaKeyStudioView: View {
 
     private func voiceBindingHelpLines(for preset: VoicePreset) -> [String] {
         var lines: [String] = [
+            "短按：按一下开始，再按一下结束。",
+            "长按：按住录音，松手即发送（见下方「更多设置」）。",
             "当前输入方式：\(preset.title)",
             preset.detail,
             "绑定方法决定按下语音键时发给系统的 HID / 宏；写入键盘后生效。",
@@ -1389,12 +1392,13 @@ struct AhaKeyStudioView: View {
 
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("步骤（依次执行）")
+                Text("步骤")
                     .font(.callout.weight(.semibold))
-                Spacer()
-                Text("\(stepCount) 步 · \(byteCount) / 98 字节")
-                    .font(.caption)
+                Spacer(minLength: 4)
+                Text("\(stepCount) · \(byteCount)/98B")
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(overLimit ? .red : .secondary)
+                    .lineLimit(1)
             }
 
             if key.macro.isEmpty {
@@ -1411,15 +1415,17 @@ struct AhaKeyStudioView: View {
                         )
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Button {
                     appendMacroStep()
                 } label: {
-                    Label("添加步骤", systemImage: "plus.circle.fill")
+                    Label("添加", systemImage: "plus.circle.fill")
                 }
                 .buttonStyle(.borderedProminent)
+                .controlSize(.small)
                 .disabled(overLimit)
 
                 Button(role: .destructive) {
@@ -1428,7 +1434,10 @@ struct AhaKeyStudioView: View {
                     Label("清空", systemImage: "trash")
                 }
                 .buttonStyle(.bordered)
+                .controlSize(.small)
                 .disabled(key.macro.isEmpty)
+
+                Spacer(minLength: 0)
             }
 
             if overLimit {
@@ -1451,20 +1460,21 @@ struct AhaKeyStudioView: View {
 
     @ViewBuilder
     private func macroStepRow(index: Int, step: MacroStep, totalCount: Int) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             Text("\(index + 1).")
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
-                .frame(width: 24, alignment: .trailing)
+                .frame(width: 18, alignment: .trailing)
 
             Picker("", selection: macroStepActionBinding(id: step.id)) {
                 ForEach(MacroAction.allCases) { action in
-                    Text(action.title).tag(action)
+                    Text(action.shortTitle).tag(action)
                 }
             }
             .pickerStyle(.menu)
             .labelsHidden()
-            .frame(width: 84)
+            .frame(maxWidth: 64)
+            .layoutPriority(0)
 
             if step.action.takesKeycodeParam {
                 Picker("", selection: macroStepKeycodeBinding(id: step.id)) {
@@ -1475,54 +1485,61 @@ struct AhaKeyStudioView: View {
                 }
                 .pickerStyle(.menu)
                 .labelsHidden()
-                .frame(maxWidth: 110)
+                .frame(maxWidth: 88)
+                .layoutPriority(1)
             } else if step.action.takesDelayParam {
                 // 勿对带标题的 Stepper 用 labelsHidden()，否则连「15 ms」一并被藏掉。
-                HStack(spacing: 8) {
+                HStack(spacing: 4) {
                     Text("\(max(1, Int(step.param)) * 3) ms")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.primary)
-                        .frame(minWidth: 44, alignment: .trailing)
+                        .frame(minWidth: 36, alignment: .trailing)
                     Stepper(
                         "",
                         value: macroStepDelayBinding(id: step.id),
                         in: 1...255
                     )
                     .labelsHidden()
+                    .controlSize(.small)
                 }
-                .frame(minWidth: 120)
+                .frame(maxWidth: 96)
             } else {
-                Color.clear.frame(minWidth: 96, maxHeight: 1)
+                Color.clear.frame(maxWidth: 88, maxHeight: 1)
             }
 
-            Spacer(minLength: 0)
+            Spacer(minLength: 2)
 
-            Button {
-                moveMacroStep(from: index, by: -1)
-            } label: {
-                Image(systemName: "arrow.up")
-            }
-            .buttonStyle(.borderless)
-            .disabled(index == 0)
+            HStack(spacing: 2) {
+                Button {
+                    moveMacroStep(from: index, by: -1)
+                } label: {
+                    Image(systemName: "arrow.up")
+                }
+                .buttonStyle(.borderless)
+                .disabled(index == 0)
 
-            Button {
-                moveMacroStep(from: index, by: 1)
-            } label: {
-                Image(systemName: "arrow.down")
-            }
-            .buttonStyle(.borderless)
-            .disabled(index >= totalCount - 1)
+                Button {
+                    moveMacroStep(from: index, by: 1)
+                } label: {
+                    Image(systemName: "arrow.down")
+                }
+                .buttonStyle(.borderless)
+                .disabled(index >= totalCount - 1)
 
-            Button(role: .destructive) {
-                removeMacroStep(at: index)
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .foregroundStyle(.red)
+                Button(role: .destructive) {
+                    removeMacroStep(at: index)
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.red)
+                }
+                .buttonStyle(.borderless)
             }
-            .buttonStyle(.borderless)
+            .fixedSize()
+            .layoutPriority(2)
         }
         .padding(.vertical, 4)
         .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 8)
                 .fill(Color(nsColor: .controlBackgroundColor).opacity(0.6))
@@ -1666,7 +1683,7 @@ struct AhaKeyStudioView: View {
                             }
                         }
                         .labelsHidden()
-                        .frame(maxWidth: 128, alignment: .trailing)
+                        .frame(maxWidth: 120, alignment: .trailing)
                         .layoutPriority(1)
                     }
                 }
@@ -1854,6 +1871,7 @@ struct AhaKeyStudioView: View {
 
                 Button("新手引导") {
                     voiceRelay.showsPermissionOnboarding = false
+                    UnifiedOnboardingStorage.resetForReplay()
                     unifiedOnboardingCompleted = false
                 }
                 .buttonStyle(.borderless)
@@ -3065,13 +3083,14 @@ private struct ShortcutBindingEditor: View {
                 Text("修饰键")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                HStack(spacing: 6) {
+                HStack(spacing: 4) {
                     ForEach(ShortcutModifier.allCases) { modifier in
                         Toggle(isOn: modifierBinding(modifier)) {
                             Text(modifier.symbol)
-                                .font(.system(.headline, design: .rounded))
+                                .font(.system(.subheadline, design: .rounded))
                         }
                         .toggleStyle(.button)
+                        .controlSize(.small)
                         .help(modifier.title)
                     }
                     if !shortcut.modifiers.isEmpty {
@@ -3081,9 +3100,10 @@ private struct ShortcutBindingEditor: View {
                             shortcut = next
                         }
                         .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .controlSize(.mini)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             VStack(alignment: .leading, spacing: 8) {
@@ -3415,8 +3435,16 @@ private struct AhaKeyKeyboardCanvasView: View {
 
     private func ledBarButton(width: CGFloat, height: CGFloat) -> some View {
         let part = AhaKeyStudioPart.lightBar
-        // 略向上、宽度往里收：让选中态阴影（radius 10pt）跟键盘内描边、按键灰底、LCD 都有 ≥ 5 个基线单位的余量
-        let rect = frame(13.0, 4.5, 53.5, 8.6, width: width, height: height)
+        let layout = KeyboardCanvasLayout.standard
+        // 顶边与 OLED 屏幕顶边对齐（layout.lightBarY == layout.oledY）
+        let rect = frame(
+            layout.lightBarX1,
+            layout.lightBarY,
+            layout.lightBarWX1,
+            8.6,
+            width: width,
+            height: height
+        )
         let modeData = modeDraft.mode.rawValue
         let effect: LightEffectStyle
         let baseColor: Color
@@ -3464,7 +3492,8 @@ private struct AhaKeyKeyboardCanvasView: View {
 
     private func oledButton(width: CGFloat, height: CGFloat) -> some View {
         let part = AhaKeyStudioPart.oledDisplay
-        let rect = frame(71.2, 7.7, 24.2, 13.4, width: width, height: height)
+        let layout = KeyboardCanvasLayout.standard
+        let rect = frame(layout.oledX, layout.oledY, layout.oledW, 13.4, width: width, height: height)
         return Button {
             onSelect(part)
         } label: {

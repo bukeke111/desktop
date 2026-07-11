@@ -123,7 +123,6 @@ struct AhakeySettingsSidebarUserCard: View {
 
 struct AhakeySettingsGlobalTopBar: View {
     var onPluginMarketTap: (() -> Void)? = nil
-    var onSettingsTap: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: 10) {
@@ -133,11 +132,6 @@ struct AhakeySettingsGlobalTopBar: View {
                 title: "插件市场",
                 systemImage: "bag",
                 action: onPluginMarketTap
-            )
-            topBarLabeledButton(
-                title: "偏好配置",
-                systemImage: "gearshape",
-                action: onSettingsTap
             )
         }
         .padding(.horizontal, AhakeySettingsTheme.contentPadding)

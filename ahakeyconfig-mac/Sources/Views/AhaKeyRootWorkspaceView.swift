@@ -21,14 +21,14 @@ enum AhaKeyRootWorkspaceMode: String, CaseIterable, Identifiable {
 struct AhaKeyRootWorkspaceView: View {
     @ObservedObject var bleManager: AhaKeyBLEManager
     @AppStorage(AhaKeyRootWorkspaceMode.storageKey) private var modeRawValue = AhaKeyRootWorkspaceMode.classic.rawValue
-    @AppStorage(AhaKeyAppearanceMode.storageKey) private var appearanceModeRaw = AhaKeyAppearanceMode.light.rawValue
+    @AppStorage(AhaKeyAppearanceMode.storageKey) private var appearanceModeRaw = AhaKeyAppearanceMode.defaultMode.rawValue
 
     private var mode: AhaKeyRootWorkspaceMode {
         AhaKeyRootWorkspaceMode(rawValue: modeRawValue) ?? .classic
     }
 
     private var appearanceMode: AhaKeyAppearanceMode {
-        AhaKeyAppearanceMode(rawValue: appearanceModeRaw) ?? .light
+        AhaKeyAppearanceMode(rawValue: appearanceModeRaw) ?? .defaultMode
     }
 
     private var modeBinding: Binding<AhaKeyRootWorkspaceMode> {

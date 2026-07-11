@@ -2,44 +2,195 @@ import AppKit
 import CoreImage
 import SwiftUI
 
-/// 用户中心整页：侧栏左下入口；账号登录 / 资料 / 充值不放在通用设置。
+/// 用户中心弹窗：左导航（用户中心 / 设置 / 使用数据 / 关于我们 / 帮助 / 版本说明）+ 右内容。
 struct AhaKeyUserCenterPane: View {
+    @ObservedObject var bleManager: AhaKeyBLEManager
+    @Binding var section: AhaKeyUserCenterSection
     var onClose: () -> Void
 
     var body: some View {
-        ScrollView(.vertical, showsIndicators: true) {
-            VStack(alignment: .leading, spacing: 18) {
-                Button(action: onClose) {
-                    Label("返回", systemImage: "chevron.left")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(AhakeySettingsTheme.secondaryText)
-                }
-                .buttonStyle(.plain)
+        HStack(spacing: 0) {
+            userCenterSidebar
+                .frame(width: 188)
+                .background(AhakeySettingsTheme.sidebarBackground)
 
-                AhaKeyUserCenterContent(showsHero: true)
+            Rectangle()
+                .fill(AhakeySettingsTheme.divider)
+                .frame(width: 1)
+
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .center, spacing: 12) {
+                    Text(section.title)
+                        .font(AhakeySettingsTheme.pageTitleFont)
+                        .foregroundStyle(AhakeySettingsTheme.primaryText)
+                    Spacer(minLength: 0)
+                    Button(action: onClose) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(AhakeySettingsTheme.secondaryText)
+                            .frame(width: 28, height: 28)
+                            .background(
+                                Circle()
+                                    .fill(AhakeySettingsTheme.controlFill)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .help("关闭")
+                    .keyboardShortcut(.cancelAction)
+                }
+                .padding(.horizontal, 28)
+                .padding(.top, 22)
+                .padding(.bottom, 16)
+
+                ScrollView(.vertical, showsIndicators: true) {
+                    sectionContent
+                        .padding(.horizontal, 28)
+                        .padding(.bottom, 28)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                }
             }
-            .padding(.horizontal, AhakeySettingsTheme.contentPadding)
-            .padding(.top, 20)
-            .padding(.bottom, 28)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(AhakeySettingsTheme.contentBackground)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(AhakeySettingsTheme.contentBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private var userCenterSidebar: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(AhaKeyUserCenterSection.primarySections) { item in
+                sidebarRow(item)
+            }
+
+            Rectangle()
+                .fill(AhakeySettingsTheme.divider)
+                .frame(height: 1)
+                .padding(.vertical, 10)
+                .padding(.horizontal, 8)
+
+            ForEach(AhaKeyUserCenterSection.secondarySections) { item in
+                sidebarRow(item)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.top, 20)
+        .padding(.bottom, 16)
+    }
+
+    private func sidebarRow(_ item: AhaKeyUserCenterSection) -> some View {
+        Button {
+            section = item
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: item.systemImage)
+                    .font(.system(size: 13, weight: .medium))
+                    .frame(width: 18)
+                Text(item.title)
+                    .font(.system(size: 13, weight: .medium))
+                Spacer(minLength: 0)
+                if item.showsExternalLinkHint {
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(AhakeySettingsTheme.tertiaryText)
+                }
+            }
+            .foregroundStyle(
+                section == item
+                    ? AhakeySettingsTheme.primaryText
+                    : AhakeySettingsTheme.secondaryText
+            )
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(section == item ? AhakeySettingsTheme.controlFill : Color.clear)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var sectionContent: some View {
+        switch section {
+        case .account:
+            AhaKeyUserCenterContent(showsHero: false, layoutStyle: .referenceRows)
+        case .settings:
+            AhaKeyUserCenterSettingsContent(
+                bleManager: bleManager,
+                onOpenAccount: { section = .account }
+            )
+        case .usageData:
+            AhaKeyUserCenterUsageDataContent()
+        case .about:
+            AhaKeyUserCenterAboutContent()
+        case .help:
+            AhaKeyUserCenterHelpContent(onCloseUserCenter: onClose)
+        case .releaseNotes:
+            AhaKeyUserCenterReleaseNotesContent()
         }
     }
 }
 
-/// 可复用的用户中心内容（整页与 Sheet 共用）。
+/// 可复用的用户中心账户内容（整页与 Studio Sheet 共用）。
 struct AhaKeyUserCenterContent: View {
+    enum LayoutStyle {
+        case stackedCards
+        case referenceRows
+    }
+
     var showsHero: Bool = true
+    var layoutStyle: LayoutStyle = .stackedCards
 
     @StateObject private var account = CloudAccountManager.shared
     @StateObject private var optimizer = AhaTypeTextOptimizer.shared
     @FocusState private var focusedLoginField: LoginField?
     @State private var hoveredPlan: CloudRechargePlan?
+    @State private var showsUpgradePanel = false
+    @State private var showsGiftPanel = false
+    @State private var showMembership = false
+    @State private var installedPluginCount = 0
 
     private enum LoginField {
         case phone
         case password
     }
 
+    private var shelfPluginCount: Int { AhakeyPluginMarketCatalog.items.count }
+
     var body: some View {
+        Group {
+            switch layoutStyle {
+            case .stackedCards:
+                stackedBody
+            case .referenceRows:
+                referenceBody
+            }
+        }
+        .alert("云端账号", isPresented: Binding(
+            get: { account.alertMessage != nil },
+            set: { if !$0 { account.alertMessage = nil } }
+        )) {
+            Button("好", role: .cancel) { account.alertMessage = nil }
+        } message: {
+            Text(account.alertMessage ?? "")
+        }
+        .onAppear {
+            refreshCommunityStats()
+            optimizer.refreshFromDisk()
+            if account.isLoggedIn {
+                account.refreshProfile()
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                    focusedLoginField = .phone
+                }
+            }
+        }
+    }
+
+    private var stackedBody: some View {
         VStack(alignment: .leading, spacing: 18) {
             if showsHero {
                 UserCenterHero(
@@ -61,40 +212,303 @@ struct AhaKeyUserCenterContent: View {
                 ahaTypeCard
             }
         }
-        .alert("云端账号", isPresented: Binding(
-            get: { account.alertMessage != nil },
-            set: { if !$0 { account.alertMessage = nil } }
-        )) {
-            Button("好", role: .cancel) { account.alertMessage = nil }
-        } message: {
-            Text(account.alertMessage ?? "")
-        }
-        .onAppear {
-            optimizer.refreshFromDisk()
+    }
+
+    private var referenceBody: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            communityIdentityCard
+            communityStatsCard
+            communityLinksCard
+
             if account.isLoggedIn {
-                account.refreshProfile()
+                AhaKeySettingsDisclosureSection(
+                    title: "会员与额度",
+                    subtitle: "订阅、礼品卡与云端整理",
+                    isExpanded: $showMembership
+                ) {
+                    membershipSection
+                }
+
+                HStack {
+                    Spacer(minLength: 0)
+                    Button("退出") { account.logout() }
+                        .buttonStyle(UserCenterDangerButtonStyle())
+                        .disabled(account.isBusy)
+                        .frame(height: 36)
+                }
+                .padding(.top, 4)
             } else {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                    focusedLoginField = .phone
+                loginCard
+                ahaTypeCard
+            }
+        }
+    }
+
+    private var communityIdentityCard: some View {
+        AhakeySettingsCard(sectionTitle: nil) {
+            HStack(alignment: .center, spacing: 16) {
+                UserCenterAvatar(
+                    initial: account.isLoggedIn ? account.avatarInitial : "?",
+                    size: 56
+                )
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 8) {
+                        Text(communityDisplayName)
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(AhakeySettingsTheme.primaryText)
+                            .lineLimit(1)
+
+                        Text(account.isLoggedIn ? "社区成员" : "访客")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(
+                                account.isLoggedIn
+                                    ? AhakeySettingsTheme.accentBlue
+                                    : AhakeySettingsTheme.tertiaryText
+                            )
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(
+                                        account.isLoggedIn
+                                            ? AhakeySettingsTheme.accentBlue.opacity(0.14)
+                                            : AhakeySettingsTheme.controlFill
+                                    )
+                            )
+                    }
+
+                    Text(communityTagline)
+                        .font(AhakeySettingsTheme.rowSubtitleFont)
+                        .foregroundStyle(AhakeySettingsTheme.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    if account.isLoggedIn, !account.phoneDisplay.isEmpty {
+                        Text(account.phoneDisplay)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(AhakeySettingsTheme.tertiaryText)
+                            .textSelection(.enabled)
+                    }
+                }
+
+                Spacer(minLength: 0)
+
+                if account.isBusy {
+                    ProgressView()
+                        .controlSize(.small)
                 }
             }
+            .padding(.horizontal, AhakeySettingsTheme.rowPaddingH)
+            .padding(.vertical, 16)
+        }
+    }
+
+    private var communityDisplayName: String {
+        if account.isLoggedIn {
+            let title = account.sidebarTitle
+            if !title.isEmpty { return title }
+            if !account.phoneDisplay.isEmpty { return account.phoneDisplay }
+            return "AhaKey 成员"
+        }
+        return "加入开源社区"
+    }
+
+    private var communityTagline: String {
+        if account.isLoggedIn {
+            return "发现、安装并回馈开源插件；你的本机扩展与社区货架相连。"
+        }
+        return "登录后同步会员额度；浏览开源市场、安装插件与贡献无需等待。"
+    }
+
+    private var communityStatsCard: some View {
+        AhakeySettingsCard(sectionTitle: "社区摘要") {
+            HStack(spacing: 12) {
+                communityStatTile(
+                    title: "本机插件",
+                    value: "\(installedPluginCount)",
+                    detail: "已安装"
+                )
+                communityStatTile(
+                    title: "开源货架",
+                    value: "\(shelfPluginCount)",
+                    detail: "可发现"
+                )
+            }
+            .padding(.horizontal, AhakeySettingsTheme.rowPaddingH)
+            .padding(.vertical, 14)
+        }
+    }
+
+    private func communityStatTile(title: String, value: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(AhakeySettingsTheme.tertiaryText)
+            Text(value)
+                .font(.system(size: 22, weight: .semibold, design: .rounded))
+                .foregroundStyle(AhakeySettingsTheme.primaryText)
+            Text(detail)
+                .font(AhakeySettingsTheme.rowSubtitleFont)
+                .foregroundStyle(AhakeySettingsTheme.secondaryText)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(AhakeySettingsTheme.controlFill)
+        )
+    }
+
+    private var communityLinksCard: some View {
+        AhakeySettingsCard(sectionTitle: "社区入口") {
+            communityLinkRow(
+                title: "开源市场",
+                detail: "浏览开发中与示例插件货架",
+                systemImage: "bag"
+            ) {
+                StudioNavigationRouter.shared.openPluginMarket(section: .store)
+            }
+            AhakeySettingsCardDivider()
+            communityLinkRow(
+                title: "我的插件",
+                detail: "本机已装列表与安装教程",
+                systemImage: "puzzlepiece.extension"
+            ) {
+                StudioNavigationRouter.shared.openPluginMarket(section: .mine)
+            }
+            AhakeySettingsCardDivider()
+            communityLinkRow(
+                title: "开发与贡献",
+                detail: "SDK 示例与回馈社区货架",
+                systemImage: "hammer"
+            ) {
+                StudioNavigationRouter.shared.openPluginMarket(section: .store)
+            }
+        }
+    }
+
+    private func communityLinkRow(
+        title: String,
+        detail: String,
+        systemImage: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(AhakeySettingsTheme.accentBlue)
+                    .frame(width: 28, height: 28)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(AhakeySettingsTheme.accentBlue.opacity(0.12))
+                    )
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(AhakeySettingsTheme.rowTitleFont)
+                        .foregroundStyle(AhakeySettingsTheme.primaryText)
+                    Text(detail)
+                        .font(AhakeySettingsTheme.rowSubtitleFont)
+                        .foregroundStyle(AhakeySettingsTheme.secondaryText)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(AhakeySettingsTheme.tertiaryText)
+            }
+            .padding(.horizontal, AhakeySettingsTheme.rowPaddingH)
+            .padding(.vertical, 12)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var membershipSection: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            membershipSummaryRows
+            if showsUpgradePanel {
+                billingCard
+            }
+            if showsGiftPanel {
+                couponCard
+            }
+            ahaTypeCard
         }
     }
 
     private var heroTitle: String {
         if account.isLoggedIn {
             let title = account.sidebarTitle
-            return title.isEmpty ? "已登录" : title
+            return title.isEmpty ? "社区成员" : title
         }
-        return "欢迎使用 AhaKey"
+        return "加入开源社区"
     }
 
     private var heroSubtitle: String {
         if account.isLoggedIn {
-            let valid = account.validUntilDisplay
-            return valid.isEmpty ? "账户正常" : valid
+            return "参与 AhaKey 开源插件生态"
         }
-        return "登录后可用云端整理与额度管理"
+        return "登录后同步额度；插件市场随时可逛"
+    }
+
+    private var subscriptionStatusText: String {
+        let valid = account.validUntilDisplay
+        if valid.isEmpty || valid.contains("无") {
+            return "Free"
+        }
+        return valid
+    }
+
+    // MARK: - Membership rows
+
+    private var membershipSummaryRows: some View {
+        AhakeySettingsCard(sectionTitle: nil) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("订阅")
+                            .font(AhakeySettingsTheme.rowTitleFont)
+                            .foregroundStyle(AhakeySettingsTheme.primaryText)
+                        Text(subscriptionStatusText)
+                            .font(AhakeySettingsTheme.rowSubtitleFont)
+                            .foregroundStyle(AhakeySettingsTheme.secondaryText)
+                    }
+                    Spacer(minLength: 8)
+                    Button("升级") {
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            showsUpgradePanel.toggle()
+                            if showsUpgradePanel { showsGiftPanel = false }
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(AhakeySettingsTheme.accentBlue)
+                }
+                .padding(.horizontal, AhakeySettingsTheme.rowPaddingH)
+                .padding(.vertical, 14)
+
+                AhakeySettingsCardDivider()
+
+                HStack(alignment: .center, spacing: 12) {
+                    Text("礼品卡")
+                        .font(AhakeySettingsTheme.rowTitleFont)
+                        .foregroundStyle(AhakeySettingsTheme.primaryText)
+                    Spacer(minLength: 8)
+                    Button("兑换") {
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            showsGiftPanel.toggle()
+                            if showsGiftPanel { showsUpgradePanel = false }
+                        }
+                    }
+                    .buttonStyle(UserCenterSecondaryButtonStyle())
+                    .frame(height: 32)
+                }
+                .padding(.horizontal, AhakeySettingsTheme.rowPaddingH)
+                .padding(.vertical, 14)
+            }
+        }
+    }
+
+    private func refreshCommunityStats() {
+        installedPluginCount = AhakeyInstalledPluginsStore.discover().count
     }
 
     // MARK: - Login

@@ -1,8 +1,8 @@
 import SwiftUI
 
-// MARK: - 按键配置页面（深色主题）
+// MARK: - 按键配置页面
 
-/// 原型图「按键配置」页面——深色主题，卡片式布局。
+/// 原型图「按键配置」页面——卡片式布局，色板跟随 Settings 外观。
 /// 展示单个按键的完整配置：功能类型、语音方案、触发方式、绑定键位、按键名称，
 /// 以及权限状态和操作按钮。
 struct AhaKeyKeyConfigPageView: View {
@@ -14,20 +14,20 @@ struct AhaKeyKeyConfigPageView: View {
     let selectedMode: AhaKeyModeSlot
     let selectedKeyRole: AhaKeyKeyRole
 
-    // MARK: - 深色主题色板
+    // MARK: - 主题色板（自适应浅/深）
 
-    private let bgPage      = Color(red: 0.08, green: 0.08, blue: 0.12)
-    private let bgCard      = Color(red: 0.13, green: 0.13, blue: 0.18)
-    private let bgCardBorder = Color.white.opacity(0.06)
-    private let bgField     = Color(red: 0.17, green: 0.17, blue: 0.23)
-    private let bgFieldBorder = Color.white.opacity(0.08)
-    private let accentIndigo = Color(red: 0.35, green: 0.30, blue: 0.90)
-    private let accentCyan   = Color(red: 0.30, green: 0.85, blue: 0.95)
-    private let accentPurple = Color(red: 0.55, green: 0.35, blue: 0.95)
-    private let accentGreen  = Color(red: 0.20, green: 0.78, blue: 0.35)
-    private let textPrimary  = Color.white
-    private let textSecondary = Color.white.opacity(0.55)
-    private let textTertiary  = Color.white.opacity(0.35)
+    private var bgPage: Color { AhakeySettingsTheme.contentBackground }
+    private var bgCard: Color { AhakeySettingsTheme.cardBackground }
+    private var bgCardBorder: Color { AhakeySettingsTheme.divider }
+    private var bgField: Color { AhakeySettingsTheme.controlFill }
+    private var bgFieldBorder: Color { AhakeySettingsTheme.divider }
+    private var accentIndigo: Color { AhakeySettingsTheme.accentBlue }
+    private let accentCyan = Color(red: 0.20, green: 0.70, blue: 0.82)
+    private let accentPurple = Color(red: 0.48, green: 0.32, blue: 0.86)
+    private let accentGreen = Color(red: 0.18, green: 0.68, blue: 0.32)
+    private var textPrimary: Color { AhakeySettingsTheme.primaryText }
+    private var textSecondary: Color { AhakeySettingsTheme.secondaryText }
+    private var textTertiary: Color { AhakeySettingsTheme.tertiaryText }
 
     // MARK: - 数据
 
@@ -53,26 +53,15 @@ struct AhaKeyKeyConfigPageView: View {
             .padding(28)
         }
         .background(bgPage)
-        .preferredColorScheme(.dark)
     }
 
     // MARK: - 页面头部
 
     private var pageHeader: some View {
         HStack(spacing: 14) {
-            // 图标徽章
             ZStack {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color(red: 0.22, green: 0.18, blue: 0.55),
-                                Color(red: 0.16, green: 0.14, blue: 0.42),
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
+                    .fill(AhakeySettingsTheme.accentBlue.opacity(0.85))
                     .frame(width: 52, height: 52)
 
                 Image(systemName: selectedKeyRole.systemImage)

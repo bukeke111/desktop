@@ -1,5 +1,41 @@
 # Changelog
 
+## v0.4.0 — 2026-07-11
+
+Settings 主壳产品化：语音 / Agent 三分段落地，用户中心并入偏好并以弹窗呈现，插件市场升级为独立商店视觉。
+
+### 语音输入
+
+- 三分段：**历史记录 / 词典 / 通用设置**（`AhaKeyVoice*` 系列页）。
+- 本机语音状态与词典/历史轻量存储（`VoiceInputStore`）；系统权限入口收拢到用户中心 · 设置。
+- 文档：`docs/design/voice-input-settings.md`。
+
+### Agent
+
+- 三分段：**助手 / 联动 / 设置**（含 Pet 外观）；改键仍只在硬件 Studio。
+- 助手工具与工作台壳层（`AhaKeyAgent*`、`AgentAssistantTools`）。
+- 文档：`docs/design/agent-assistant-settings.md`。
+
+### 用户中心
+
+- 原「偏好配置」整页并入侧栏用户中心；以独立 **sheet 弹窗**呈现，不替换主详情区。
+- 弹窗左导航：用户中心 / 设置 / 使用数据 / 关于我们；下方帮助中心 / 版本说明。
+- 首页偏社区：身份卡、本机插件/货架摘要、开源市场入口；订阅与额度降为次级。
+- 设置含外观语言、权限、Agent API、设备联动；删除独立 `AhakeyGeneralSettingsPane`。
+- 顶栏功能入口仅保留插件市场（去掉偏好齿轮）。
+
+### 插件市场
+
+- 静态货架 catalog + 本机已装轻量扫盘；默认「我的插件」，「开源市场」为次级子页。
+- 独立商店主题 `AhakeyPluginMarketTheme`（橱窗画布、大圆角瓷砖、Hero 渐变），与 Settings 工具页色板区分。
+- 版式：Library 大图标列表；开源 Featured Hero + 货架瓷砖；产品页大图标 + 主 CTA（下载/安装仍占位）。
+- 设计规范同步注明商店主题。
+
+### 其他
+
+- Settings 主题 token 与嵌入式 Studio 外观微调；新手引导可从帮助中心再进入。
+- 界面开发分支仍为 `ui/develop`；版本说明见 `docs/versioning.md`。
+
 ## v0.3.0 — 2026-07-11
 
 硬件设备主页与「我的设备」一轮产品化：Inspector 二级模块、问号帮助、画布对齐，以及设备连接/系统控制从侧栏 Tab 收拢到左下角入口。
